@@ -247,6 +247,7 @@
       <!-- Global Delay Offset Controls -->
       <div class="hidden xl:flex items-center gap-1 bg-[#101012] border border-[#2a2a30] px-2 py-1 rounded-lg">
         <span class="text-[10px] font-mono text-zinc-500">DELAY</span>
+        <button id="btn-auto-delay" onclick="toggleAutoDelay()" title="Auto-Sync Delay berdasarkan jam aktual saat cue dimulai" class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono text-[10px] font-bold transition">AUTO</button>
         <button onclick="adjustDelay(-60)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">-1m</button>
         <button onclick="adjustDelay(60)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">+1m</button>
         <button onclick="adjustDelay(300)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">+5m</button>
@@ -959,6 +960,7 @@
         warnThresholdSec: 120,
         dangerThresholdSec: 30,
         delayOffsetSec: 0,
+        autoDelaySync: true,
         playback: {
           status: 'stopped',
           activeCueId: 'cue-102',
@@ -1124,6 +1126,7 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.items)) {
+            if (typeof parsed.autoDelaySync !== 'boolean') parsed.autoDelaySync = true;
             return parsed;
           }
         }
@@ -1675,6 +1678,45 @@
       return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     }
 
+    function formatOffsetDuration(sec) {
+      const abs = Math.max(0, Math.floor(Math.abs(sec || 0)));
+      const h = Math.floor(abs / 3600);
+      const m = Math.floor((abs % 3600) / 60);
+      const s = abs % 60;
+      if (h > 0) {
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function getWallClockSecondsOfDay(ms) {
+      const d = new Date(ms);
+      return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+    }
+
+    function syncDelayOffsetToWallClock(cueId, nowMs) {
+      if (appState.autoDelaySync === false) return;
+      const { computed } = computeSchedule();
+      const targetItem = computed.find(i => i.id === cueId);
+      if (!targetItem) return;
+
+      const actualStartSec = getWallClockSecondsOfDay(nowMs);
+      let diffSec = Math.round(actualStartSec - targetItem.schedStartSec);
+      if (diffSec < -43200) diffSec += 86400; // Penanganan lintas tengah malam
+      appState.delayOffsetSec = diffSec;
+    }
+
+    function toggleAutoDelay() {
+      appState.autoDelaySync = !(appState.autoDelaySync !== false);
+      saveAndBroadcast(true);
+      showToast(
+        appState.autoDelaySync
+          ? 'Auto-Delay Sync AKTIF (otomatis menghitung delay dari jam aktual saat Start).'
+          : 'Auto-Delay Sync NONAKTIF (mode manual).',
+        appState.autoDelaySync ? 'emerald' : 'zinc'
+      );
+    }
+
     function parseDurationInput(str) {
       const clean = (str || '').trim();
       if (!clean) return 0;
@@ -1726,6 +1768,7 @@
       appState.playback.pausedElapsedSec = 0;
 
       if (autoStart) {
+        syncDelayOffsetToWallClock(cueId, nowMs);
         appState.playback.status = 'running';
         appState.playback.cueStartTimestamp = nowMs;
       } else {
@@ -1735,7 +1778,10 @@
 
       saveAndBroadcast(true);
       if (autoStart) {
-        showToast(`Started Cue ${target.cueNumber || ''}: ${target.title}`, 'emerald');
+        const offsetInfo = appState.delayOffsetSec > 0
+          ? ` (Delay +${formatOffsetDuration(appState.delayOffsetSec)})`
+          : (appState.delayOffsetSec < 0 ? ` (Ahead -${formatOffsetDuration(appState.delayOffsetSec)})` : '');
+        showToast(`Started Cue ${target.cueNumber || ''}: ${target.title}${offsetInfo}`, 'emerald');
       }
     }
 
@@ -1761,6 +1807,7 @@
         appState.playback.status = 'running';
         appState.playback.cueStartTimestamp = nowMs - (appState.playback.pausedElapsedSec * 1000);
       } else {
+        syncDelayOffsetToWallClock(appState.playback.activeCueId, nowMs);
         appState.playback.status = 'running';
         appState.playback.pausedElapsedSec = 0;
         appState.playback.cueStartTimestamp = nowMs;
@@ -1821,7 +1868,7 @@
       appState.delayOffsetSec += deltaSec;
       saveAndBroadcast(true);
       const sign = appState.delayOffsetSec >= 0 ? '+' : '-';
-      showToast(`Show delay offset: ${sign}${formatDurationMMSS(Math.abs(appState.delayOffsetSec))}`, 'amber');
+      showToast(`Show delay offset: ${sign}${formatOffsetDuration(appState.delayOffsetSec)}`, 'amber');
     }
 
     function resetDelay() {
@@ -2952,6 +2999,14 @@
       document.getElementById('header-show-title').textContent = appState.showTitle;
       document.getElementById('header-total-runtime').textContent = secondsToHMS(totalDurationSec);
 
+      const autoDelayBtn = document.getElementById('btn-auto-delay');
+      if (autoDelayBtn) {
+        const isAuto = appState.autoDelaySync !== false;
+        autoDelayBtn.className = isAuto
+          ? 'px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono text-[10px] font-bold transition'
+          : 'px-1.5 py-0.5 rounded bg-[#1e1e22] text-zinc-500 border border-[#2a2a30] font-mono text-[10px] font-bold transition';
+      }
+
       const startInput = document.getElementById('input-show-start');
       if (document.activeElement !== startInput) startInput.value = appState.showStartTime;
       const titleInput = document.getElementById('input-show-title');
@@ -3102,7 +3157,7 @@
             </td>
 
             <td class="py-2 px-2 align-top font-mono text-xs tabular-nums">
-              <div class="mt-1.5 ${appState.delayOffsetSec !== 0 ? 'text-amber-300 font-semibold' : 'text-zinc-300'}">${secondsToHMS(item.effStartSec)}</div>
+              <div class="mt-1.5 ${appState.delayOffsetSec > 0 ? 'text-amber-300 font-semibold' : (appState.delayOffsetSec < 0 ? 'text-sky-300 font-semibold' : 'text-zinc-300')}">${secondsToHMS(item.effStartSec)}</div>
               ${appState.delayOffsetSec !== 0 ? `<div class="text-[10px] text-zinc-500 line-through">${secondsToHMS(item.schedStartSec)}</div>` : ''}
             </td>
 
@@ -3521,7 +3576,7 @@
         bsDelayStatus.textContent = 'Show running on schedule';
         bsDelayStatus.className = 'text-xs font-mono text-emerald-400 mt-1';
       } else if (effectiveOffsetSec > 0) {
-        const delayStr = `+${formatDurationMMSS(effectiveOffsetSec)}`;
+        const delayStr = `+${formatOffsetDuration(effectiveOffsetSec)}`;
         offsetBadge.className = 'font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 tabular-nums';
         offsetBadge.textContent = `DELAY ${delayStr}`;
         clockOffsetPill.className = 'font-mono text-xs font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300';
@@ -3533,7 +3588,7 @@
         bsDelayStatus.textContent = `Running ${delayStr} behind schedule`;
         bsDelayStatus.className = 'text-xs font-mono text-amber-400 mt-1';
       } else {
-        const aheadStr = `-${formatDurationMMSS(Math.abs(effectiveOffsetSec))}`;
+        const aheadStr = `-${formatOffsetDuration(Math.abs(effectiveOffsetSec))}`;
         offsetBadge.className = 'font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 tabular-nums';
         offsetBadge.textContent = `AHEAD ${aheadStr}`;
         clockOffsetPill.className = 'font-mono text-xs font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300';
@@ -3755,6 +3810,9 @@
     bindListener('input-show-start', 'change', (e) => {
       const val = e.target.value.trim();
       appState.showStartTime = val.length === 5 ? `${val}:00` : val;
+      if (appState.playback.status === 'running' && appState.playback.cueStartTimestamp && appState.playback.activeCueId) {
+        syncDelayOffsetToWallClock(appState.playback.activeCueId, appState.playback.cueStartTimestamp);
+      }
       saveAndBroadcast(true);
     });
 
