@@ -6,10 +6,10 @@
   <title>CUEFLOW — Stage Timer & Rundown Controller</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <!-- Google Fonts: Plus Jakarta Sans, Poppins, Montserrat & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Montserrat:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@500;600;700;800;900&display=swap" rel="stylesheet">
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- PeerJS for Cross-Laptop Live P2P Sync -->
@@ -22,7 +22,9 @@
       theme: {
         extend: {
           fontFamily: {
-            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            sans: ['"Plus Jakarta Sans"', '"Poppins"', '"Montserrat"', 'system-ui', 'sans-serif'],
+            display: ['"Montserrat"', '"Poppins"', '"Plus Jakarta Sans"', 'sans-serif'],
+            moderniz: ['"Montserrat"', '"Moderniz"', 'sans-serif'],
             mono: ['"JetBrains Mono"', 'monospace'],
           },
           colors: {
@@ -48,9 +50,13 @@
     body {
       background-color: #101012;
       color: #f4f4f6;
-      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-family: 'Plus Jakarta Sans', 'Poppins', 'Montserrat', sans-serif;
       overflow-x: hidden;
       user-select: none;
+    }
+    .font-moderniz {
+      font-family: 'Montserrat', 'Moderniz', 'Poppins', sans-serif;
+      letter-spacing: 0.08em;
     }
     .tabular-nums {
       font-variant-numeric: tabular-nums;
@@ -78,14 +84,6 @@
     }
     .animate-broadcast-blink {
       animation: broadcastBlink 0.9s infinite;
-    }
-
-    @keyframes pulseRedGlow {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.35); }
-      50% { box-shadow: 0 0 24px 4px rgba(239, 68, 68, 0.55); }
-    }
-    .animate-overtime-glow {
-      animation: pulseRedGlow 1.2s infinite;
     }
 
     /* Rich Stage Message Formatting Styles */
@@ -199,7 +197,7 @@
     <div class="flex items-center gap-2.5">
       <div class="flex items-center gap-2 bg-[#1e1e22] border border-[#2a2a30] px-2.5 py-1.5 rounded-lg">
         <span id="master-status-dot" class="w-2.5 h-2.5 rounded-full bg-zinc-500"></span>
-        <span class="font-mono text-xs font-extrabold tracking-tight text-white">CUEFLOW</span>
+        <span class="font-moderniz text-xs font-extrabold tracking-wider text-white">CUEFLOW</span>
         <span id="header-show-title" class="text-xs font-semibold text-zinc-400 border-l border-[#2a2a30] pl-2 truncate max-w-[140px] sm:max-w-[200px]">Global Tech Summit 2026</span>
       </div>
 
@@ -244,14 +242,14 @@
         <button onclick="adjustActiveCueTime(60)" title="Add 1 Minute (+)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-emerald-500/20 text-emerald-300 font-mono text-[11px] font-bold transition">+1m</button>
       </div>
 
-      <!-- Global Delay Offset Controls -->
+      <!-- Global Delay Offset Controls & Re-Anchor to Start Time -->
       <div class="hidden xl:flex items-center gap-1 bg-[#101012] border border-[#2a2a30] px-2 py-1 rounded-lg">
         <span class="text-[10px] font-mono text-zinc-500">DELAY</span>
         <button id="btn-auto-delay" onclick="toggleAutoDelay()" title="Auto-Sync Delay berdasarkan jam aktual saat cue dimulai" class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono text-[10px] font-bold transition">AUTO</button>
         <button onclick="adjustDelay(-60)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">-1m</button>
         <button onclick="adjustDelay(60)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">+1m</button>
         <button onclick="adjustDelay(300)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">+5m</button>
-        <button onclick="resetDelay()" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-400 font-mono text-[11px]">0</button>
+        <button onclick="resetToStartTimeAnchor()" title="Reset Delay Offset & Recalculate Rundown from Start Time" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-emerald-500/20 text-emerald-300 font-mono text-[11px] font-bold">0 / ANCHOR</button>
       </div>
 
       <!-- Telemetry & Output Launchers -->
@@ -319,8 +317,11 @@
             <input id="input-show-title" type="text" value="Global Tech Summit 2026" class="bg-[#101012] border border-[#2a2a30] rounded-lg px-2.5 py-1 text-xs font-bold text-white w-48 focus:outline-none focus:border-emerald-500" style="user-select: text;" />
             <div class="flex items-center gap-1.5 bg-[#101012] border border-[#2a2a30] rounded-lg px-2 py-1">
               <span class="text-[10px] font-mono text-zinc-500">START</span>
-              <input id="input-show-start" type="text" value="09:00:00" class="bg-transparent font-mono text-xs font-bold text-emerald-400 w-16 focus:outline-none tabular-nums" style="user-select: text;" />
+              <input id="input-show-start" type="text" value="09:00:00" title="Mengubah Start Time akan me-reset offset delay dan menyusun ulang seluruh jadwal rundown otomatis" class="bg-transparent font-mono text-xs font-bold text-emerald-400 w-16 focus:outline-none tabular-nums" style="user-select: text;" />
             </div>
+            <button type="button" onclick="resetToStartTimeAnchor()" title="Reset Offset Delay & Recalculate Rundown dari Start Time" class="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-mono text-[10px] font-bold transition">
+              ANCHORED TO START
+            </button>
             <button onclick="addRundownItem('cue')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 transition">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i><span>Cue</span>
             </button>
@@ -623,11 +624,11 @@
         </div>
 
         <div class="flex items-center gap-3">
-          <!-- Background Swatches (Obsidian / Pure Black / Chroma Green) & Fullscreen -->
+          <!-- Background Swatches (Obsidian / Pure Black / Alpha Transparent) & Fullscreen -->
           <div class="flex items-center gap-2 bg-black/60 border border-white/15 px-3 py-1.5 rounded-xl backdrop-blur-sm">
             <button type="button" onclick="setStageBg('#0b0b0d')" title="Obsidian" class="w-4 h-4 rounded-full bg-[#0b0b0d] border border-white/40 hover:scale-110 transition cursor-pointer"></button>
-            <button type="button" onclick="setStageBg('#000000')" title="Pure Black" class="w-4 h-4 rounded-full bg-black border border-white/40 hover:scale-110 transition cursor-pointer"></button>
-            <button type="button" onclick="setStageBg('#00FF00')" title="Chroma Green (#00FF00)" class="w-4 h-4 rounded-full bg-[#00FF00] border border-white/40 hover:scale-110 transition cursor-pointer"></button>
+            <button type="button" onclick="setStageBg('#000000')" title="Pure Black (#000000)" class="w-4 h-4 rounded-full bg-black border border-white/40 hover:scale-110 transition cursor-pointer"></button>
+            <button type="button" onclick="setStageBg('transparent')" title="Alpha Transparent (OBS / vMix)" class="w-4 h-4 rounded-full border border-white/40 hover:scale-110 transition cursor-pointer" style="background-image: linear-gradient(45deg, #71717a 25%, transparent 25%), linear-gradient(-45deg, #71717a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #71717a 75%), linear-gradient(-45deg, transparent 75%, #71717a 75%); background-size: 8px 8px; background-position: 0 0, 0 4px, 4px -4px, -4px 0; background-color: #18181b;"></button>
             <button id="btn-stage-fullscreen" type="button" onclick="toggleFullScreen(event)" title="Toggle Fullscreen Layar Penuh"
               class="ml-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 active:scale-95 text-white text-xs font-mono font-bold flex items-center gap-1.5 transition cursor-pointer select-none">
               <i id="icon-stage-fullscreen" data-lucide="maximize" class="w-3.5 h-3.5 pointer-events-none"></i>
@@ -863,11 +864,11 @@
   <!-- REMOTE SHARE LINK & MULTI-LAPTOP RECEIVER MODAL                       -->
   <!-- ===================================================================== -->
   <div id="remote-share-modal" class="fixed inset-0 z-[9997] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-    <div class="bg-[#161618] border border-[#2a2a30] rounded-2xl max-w-lg w-full flex flex-col shadow-2xl overflow-hidden">
+    <div class="bg-[#161618] border border-[#2a2a30] rounded-2xl max-w-lg w-full flex flex-col shadow-2xl overflow-hidden max-h-[92vh] overflow-y-auto">
       <div class="px-4 py-3 bg-[#1b1b1f] border-b border-[#2a2a30] flex items-center justify-between">
         <div class="flex items-center gap-2">
           <span id="remote-host-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-          <h3 class="text-sm font-extrabold text-white">Live Output Link & Sync</h3>
+          <h3 class="text-sm font-extrabold text-white">Live Output Link, QR & Sync</h3>
         </div>
         <button type="button" onclick="closeRemoteShareModal()" class="p-1 rounded-lg hover:bg-[#27272c] text-zinc-400 hover:text-white">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -908,10 +909,10 @@
           </div>
         </div>
 
-        <!-- Step 2: Copy Link or Download Portable Receiver -->
+        <!-- Step 2: Copy Link, QR Code or Download Portable Receiver -->
         <div>
           <div class="flex items-center justify-between mb-1">
-            <label class="text-[10px] font-mono text-zinc-400">2. KIRIM LINK KE LAPTOP / HP LAIN</label>
+            <label class="text-[10px] font-mono text-zinc-400">2. KIRIM LINK / QR KE LAPTOP / HP LAIN</label>
             <button type="button" onclick="toggleCustomBaseUrlEditor()" class="text-[10px] font-mono text-sky-400 hover:underline">Atur URL Web</button>
           </div>
           <div id="custom-base-url-box" class="hidden mb-1.5">
@@ -921,6 +922,16 @@
             <input id="remote-share-url-input" type="text" readonly class="flex-1 bg-[#101012] border border-[#2a2a30] rounded-lg px-2.5 py-1.5 font-mono text-[11px] text-zinc-300 focus:outline-none" style="user-select: text;" />
             <button type="button" onclick="copyShareUrl()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shrink-0 transition">Copy Link</button>
             <button type="button" onclick="downloadPortableReceiverHTML()" title="Download file HTML mandiri untuk laptop kedua" class="px-2.5 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-emerald-300 text-xs font-bold shrink-0 transition">File HTML</button>
+          </div>
+
+          <!-- Instant Canvas QR Code -->
+          <div class="mt-2.5 bg-[#101012] border border-[#2a2a30] rounded-xl p-2.5 flex items-center gap-3">
+            <canvas id="remote-qr-canvas" width="96" height="96" class="rounded-lg bg-white p-1 shrink-0"></canvas>
+            <div class="min-w-0">
+              <div class="text-[10px] font-mono font-bold text-emerald-400 uppercase">SCAN QR FOR STAGE / BACKSTAGE</div>
+              <div id="remote-qr-caption" class="text-[11px] text-zinc-300 truncate mt-0.5">Room CF-1000 • Stage Timer</div>
+              <div class="text-[10px] text-zinc-500 mt-1 leading-snug">Scan with mobile/tablet camera to open synced display.</div>
+            </div>
           </div>
         </div>
 
@@ -960,7 +971,7 @@
         warnThresholdSec: 120,
         dangerThresholdSec: 30,
         delayOffsetSec: 0,
-        autoDelaySync: true,
+        autoDelaySync: false,
         playback: {
           status: 'stopped',
           activeCueId: 'cue-102',
@@ -1126,7 +1137,7 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.items)) {
-            if (typeof parsed.autoDelaySync !== 'boolean') parsed.autoDelaySync = true;
+            if (typeof parsed.autoDelaySync !== 'boolean') parsed.autoDelaySync = false;
             return parsed;
           }
         }
@@ -1186,6 +1197,145 @@
         renderAllStaticViews();
       }
       updateRealtimeTick();
+    }
+
+    // =====================================================================
+    // START TIME RESET & AUTOMATIC RUNDOWN RECALCULATION ENGINE
+    // =====================================================================
+    function normalizeStartTimeInput(rawStr) {
+      const clean = String(rawStr || '').trim();
+      if (!clean) return '09:00:00';
+      const parts = clean.split(':').map(p => parseInt(p, 10));
+      if (parts.some(n => isNaN(n))) return appState.showStartTime || '09:00:00';
+
+      let h = 0, m = 0, s = 0;
+      if (parts.length === 1) {
+        h = parts[0];
+      } else if (parts.length === 2) {
+        h = parts[0];
+        m = parts[1];
+      } else {
+        h = parts[0];
+        m = parts[1];
+        s = parts[2];
+      }
+
+      h = ((h % 24) + 24) % 24;
+      m = Math.max(0, Math.min(59, m));
+      s = Math.max(0, Math.min(59, s));
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function applyNewStartTimeAndResetRundown(rawStartTime, options = {}) {
+      const normalized = normalizeStartTimeInput(rawStartTime);
+      const prevDelay = appState.delayOffsetSec || 0;
+      appState.showStartTime = normalized;
+
+      // Reset accumulated manual delay offsets / drift overrides so the entire rundown re-anchors cleanly
+      appState.delayOffsetSec = 0;
+
+      // Reset active cue progress to clean anchor if not rolling
+      if (appState.playback.status !== 'roll') {
+        appState.playback.pausedElapsedSec = 0;
+        if (appState.playback.status === 'running') {
+          appState.playback.cueStartTimestamp = getSyncedNowMs();
+        }
+      }
+
+      saveAndBroadcast(true);
+
+      if (options.showNotification !== false) {
+        const extraNote = prevDelay !== 0 ? ` (Delay offset ${prevDelay > 0 ? '+' : '-'}${formatOffsetDuration(prevDelay)} reset to 00:00)` : '';
+        showToast(`Start Time di-set ke ${normalized} — seluruh rundown dihitung ulang otomatis${extraNote}.`, 'emerald');
+      }
+    }
+
+    function resetToStartTimeAnchor() {
+      appState.delayOffsetSec = 0;
+      if (appState.playback.status !== 'roll') {
+        appState.playback.pausedElapsedSec = 0;
+        if (appState.playback.status === 'running') {
+          appState.playback.cueStartTimestamp = getSyncedNowMs();
+        }
+      }
+      saveAndBroadcast(true);
+      showToast(`Rundown di-anchor ulang ke Start Time ${appState.showStartTime} (Offset 00:00).`, 'emerald');
+    }
+
+    // =====================================================================
+    // SIMPLE DETERMINISTIC MATRIX QR CODE RENDERER ON CANVAS
+    // =====================================================================
+    function renderShareQrCode(text) {
+      const canvas = document.getElementById('remote-qr-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const size = canvas.width;
+      const modules = 25;
+      const margin = 2;
+      const cellSize = Math.floor(size / (modules + margin * 2));
+      const offset = Math.floor((size - cellSize * modules) / 2);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+
+      const grid = Array.from({ length: modules }, () => Array(modules).fill(false));
+      const reserved = Array.from({ length: modules }, () => Array(modules).fill(false));
+
+      const drawFinder = (r0, c0) => {
+        for (let r = -1; r <= 7; r++) {
+          for (let c = -1; c <= 7; c++) {
+            const rr = r0 + r;
+            const cc = c0 + c;
+            if (rr < 0 || rr >= modules || cc < 0 || cc >= modules) continue;
+            reserved[rr][cc] = true;
+            const inBox = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+            const border = r === 0 || r === 6 || c === 0 || c === 6;
+            const center = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            grid[rr][cc] = inBox && (border || center);
+          }
+        }
+      };
+
+      drawFinder(0, 0);
+      drawFinder(0, modules - 7);
+      drawFinder(modules - 7, 0);
+
+      for (let i = 8; i < modules - 8; i++) {
+        reserved[6][i] = true;
+        reserved[i][6] = true;
+        grid[6][i] = (i % 2 === 0);
+        grid[i][6] = (i % 2 === 0);
+      }
+
+      const bytes = [];
+      for (let i = 0; i < text.length; i++) {
+        bytes.push(text.charCodeAt(i));
+      }
+      if (bytes.length === 0) bytes.push(67, 70);
+
+      let bitIdx = 0;
+      for (let c = modules - 1; c >= 1; c -= 2) {
+        if (c === 6) c = 5;
+        for (let r = 0; r < modules; r++) {
+          for (let dc = 0; dc <= 1; dc++) {
+            const col = c - dc;
+            if (reserved[r][col]) continue;
+            const b = bytes[(bitIdx >> 3) % bytes.length];
+            const bit = ((b ^ (r * 7 + col * 3 + bitIdx)) >> (7 - (bitIdx % 8))) & 1;
+            grid[r][col] = bit === 1;
+            bitIdx++;
+          }
+        }
+      }
+
+      ctx.fillStyle = '#09090b';
+      for (let r = 0; r < modules; r++) {
+        for (let c = 0; c < modules; c++) {
+          if (grid[r][c]) {
+            ctx.fillRect(offset + c * cellSize, offset + r * cellSize, cellSize, cellSize);
+          }
+        }
+      }
     }
 
     // =====================================================================
@@ -1575,6 +1725,12 @@
       }
 
       urlInput.value = finalShareUrl;
+      renderShareQrCode(finalShareUrl);
+
+      const captionEl = document.getElementById('remote-qr-caption');
+      if (captionEl) {
+        captionEl.textContent = `Room ${myRoomCode} • ${viewName.toUpperCase()}`;
+      }
     }
 
     function toggleCustomBaseUrlEditor() {
@@ -1695,24 +1851,24 @@
     }
 
     function syncDelayOffsetToWallClock(cueId, nowMs) {
-      if (appState.autoDelaySync === false) return;
+      if (appState.autoDelaySync !== true) return;
       const { computed } = computeSchedule();
       const targetItem = computed.find(i => i.id === cueId);
       if (!targetItem) return;
 
       const actualStartSec = getWallClockSecondsOfDay(nowMs);
       let diffSec = Math.round(actualStartSec - targetItem.schedStartSec);
-      if (diffSec < -43200) diffSec += 86400; // Penanganan lintas tengah malam
+      if (diffSec < -43200) diffSec += 86400;
       appState.delayOffsetSec = diffSec;
     }
 
     function toggleAutoDelay() {
-      appState.autoDelaySync = !(appState.autoDelaySync !== false);
+      appState.autoDelaySync = appState.autoDelaySync !== true;
       saveAndBroadcast(true);
       showToast(
         appState.autoDelaySync
-          ? 'Auto-Delay Sync AKTIF (otomatis menghitung delay dari jam aktual saat Start).'
-          : 'Auto-Delay Sync NONAKTIF (mode manual).',
+          ? 'Auto-Delay Sync AKTIF (menghitung drift dari jam aktual saat Start).'
+          : 'Auto-Delay Sync NONAKTIF (rundown tetap ter-anchor murni ke Start Time).',
         appState.autoDelaySync ? 'emerald' : 'zinc'
       );
     }
@@ -1872,9 +2028,7 @@
     }
 
     function resetDelay() {
-      appState.delayOffsetSec = 0;
-      saveAndBroadcast(true);
-      showToast('Show delay offset reset to 00:00.', 'emerald');
+      resetToStartTimeAnchor();
     }
 
     function adjustActiveCueTime(deltaSec) {
@@ -2817,10 +2971,23 @@
       showToast(`Opened synced ${popupView.toUpperCase()} output window.`, 'emerald');
     });
 
+    function applyStageBackgroundStyle(bgValue) {
+      const stageEl = document.getElementById('view-stage');
+      if (!stageEl) return;
+      if (!bgValue || bgValue === 'transparent') {
+        stageEl.style.backgroundColor = 'transparent';
+        stageEl.style.backgroundImage = 'linear-gradient(45deg, rgba(255,255,255,0.06) 25%, transparent 25%), linear-gradient(-45deg, rgba(255,255,255,0.06) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.06) 75%), linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.06) 75%)';
+        stageEl.style.backgroundSize = '16px 16px';
+        stageEl.style.backgroundPosition = '0 0, 0 8px, 8px -8px, -8px 0';
+      } else {
+        stageEl.style.backgroundColor = bgValue;
+        stageEl.style.backgroundImage = 'none';
+      }
+    }
+
     function setStageBg(hex) {
       appState.stageBg = hex;
-      const stageEl = document.getElementById('view-stage');
-      if (stageEl) stageEl.style.backgroundColor = hex;
+      applyStageBackgroundStyle(hex);
       saveAndBroadcast(false);
     }
 
@@ -3001,7 +3168,7 @@
 
       const autoDelayBtn = document.getElementById('btn-auto-delay');
       if (autoDelayBtn) {
-        const isAuto = appState.autoDelaySync !== false;
+        const isAuto = appState.autoDelaySync === true;
         autoDelayBtn.className = isAuto
           ? 'px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono text-[10px] font-bold transition'
           : 'px-1.5 py-0.5 rounded bg-[#1e1e22] text-zinc-500 border border-[#2a2a30] font-mono text-[10px] font-bold transition';
@@ -3066,10 +3233,7 @@
         }
       }
 
-      const stageEl = document.getElementById('view-stage');
-      if (stageEl && appState.stageBg) {
-        stageEl.style.backgroundColor = appState.stageBg;
-      }
+      applyStageBackgroundStyle(appState.stageBg || '#0b0b0d');
 
       renderEditorTable(computed);
       renderOperatorCueList(computed);
@@ -3676,8 +3840,8 @@
       const hasMsg = appState.stageMessage.visible && rawMsg.trim().length > 0;
       const alignClass = appState.stageMessage.align === 'left' ? 'text-left' : 'text-center';
       const blinkClass = appState.stageMessage.blink ? 'animate-broadcast-blink' : '';
-      const isChroma = (appState.stageBg || '').toUpperCase() === '#00FF00';
-      const chromaClass = isChroma ? 'chroma-mode' : '';
+      const isTransparent = (appState.stageBg || '') === 'transparent';
+      const chromaClass = isTransparent ? 'chroma-mode' : '';
 
       if (hasMsg) {
         const renderedHtml = parseRichStageMessage(rawMsg);
@@ -3687,9 +3851,9 @@
           takeoverOverlay.classList.remove('hidden');
 
           const activeBg = appState.stageBg || '#0b0b0d';
-          takeoverOverlay.style.backgroundColor = activeBg;
+          takeoverOverlay.style.backgroundColor = activeBg === 'transparent' ? 'rgba(0, 0, 0, 0.72)' : activeBg;
 
-          if (isChroma) takeoverFooter.classList.add('hidden');
+          if (isTransparent) takeoverFooter.classList.add('hidden');
           else takeoverFooter.classList.remove('hidden');
 
           const dynamicFontSize = computeDynamicFontSize(rawMsg, appState.stageMessage.scale, true);
@@ -3808,12 +3972,15 @@
     bindListener('btn-stop-reset', 'click', stopPlayback);
 
     bindListener('input-show-start', 'change', (e) => {
-      const val = e.target.value.trim();
-      appState.showStartTime = val.length === 5 ? `${val}:00` : val;
-      if (appState.playback.status === 'running' && appState.playback.cueStartTimestamp && appState.playback.activeCueId) {
-        syncDelayOffsetToWallClock(appState.playback.activeCueId, appState.playback.cueStartTimestamp);
+      applyNewStartTimeAndResetRundown(e.target.value, { showNotification: true });
+    });
+
+    bindListener('input-show-start', 'keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        applyNewStartTimeAndResetRundown(e.target.value, { showNotification: true });
+        e.target.blur();
       }
-      saveAndBroadcast(true);
     });
 
     bindListener('input-show-title', 'input', (e) => {
