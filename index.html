@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>&#8203;</title>
+  <title>CUEFLOW — Stage Timer & Rundown Controller</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
@@ -42,7 +42,7 @@
     }
   </script>
   <style>
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
     }
     body {
@@ -168,10 +168,10 @@
 </head>
 <body class="h-screen flex flex-col bg-[#101012] text-zinc-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
 
-  <!-- Toast Notification Container (replaces alert/confirm) -->
+  <!-- Toast Notification Container -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-[9999] flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- Confirmation Modal (Non-blocking UI replacement for confirm()) -->
+  <!-- Confirmation Modal -->
   <div id="confirm-modal" class="fixed inset-0 z-[9998] hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
     <div class="bg-[#161618] border border-[#2a2a30] rounded-xl max-w-md w-full p-5 shadow-2xl">
       <div class="flex items-center gap-3 mb-3">
@@ -276,7 +276,7 @@
           <span class="hidden sm:inline">Popup</span>
         </button>
 
-        <button id="btn-master-fullscreen" type="button" onclick="toggleFullScreen()" title="Fullscreen Layar Penuh" class="px-2.5 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-200 text-xs font-semibold flex items-center gap-1.5 transition">
+        <button id="btn-master-fullscreen" type="button" onclick="toggleFullScreen(event)" title="Fullscreen Layar Penuh" class="px-2.5 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-200 text-xs font-semibold flex items-center gap-1.5 transition">
           <i id="icon-master-fullscreen" data-lucide="maximize" class="w-3.5 h-3.5"></i>
           <span id="label-master-fullscreen" class="hidden md:inline">Fullscreen</span>
         </button>
@@ -290,7 +290,7 @@
 
   <!-- Floating Restore Button when Top Navigation is Hidden or in Kiosk Fullscreen -->
   <div id="btn-restore-header" class="hidden fixed top-2.5 right-2.5 z-[9500] flex items-center gap-1.5 opacity-25 hover:opacity-100 transition-opacity duration-200">
-    <button type="button" onclick="toggleFullScreen()" title="Keluar dari Fullscreen"
+    <button type="button" onclick="toggleFullScreen(event)" title="Keluar dari Fullscreen"
       class="px-2.5 py-1 rounded-lg bg-[#161618]/90 hover:bg-[#1e1e22] border border-[#2a2a30] text-[10px] font-mono text-zinc-300 hover:text-white backdrop-blur-sm flex items-center gap-1">
       <i data-lucide="minimize" class="w-3 h-3"></i>
       <span>EXIT FULL</span>
@@ -937,13 +937,8 @@
 
   <!-- ===================================================================== -->
   <!-- CORE JAVASCRIPT ENGINE (State, Real-Time Clock, BroadcastChannel)     -->
-  <!-- ========================================================================= -->
+  <!-- ===================================================================== -->
   <script>
-    /**
-     * =========================================================================
-     * 1. STATE ARCHITECTURE & DEFAULT BROADCAST RUNDOWN DATA
-     * =========================================================================
-     */
     const STORAGE_KEY = 'cueflow_pro_rundown_state_v1';
     const CHANNEL_NAME = 'cueflow_pro_realtime_sync';
     const syncChannel = ('BroadcastChannel' in window) ? new BroadcastChannel(CHANNEL_NAME) : null;
@@ -960,23 +955,23 @@
     function createDefaultState() {
       return {
         showTitle: 'Global Tech Summit 2026',
-        showStartTime: '09:00:00', // HH:MM:SS
-        warnThresholdSec: 120,     // 2 minutes yellow warning
-        dangerThresholdSec: 30,    // 30 seconds red danger
-        delayOffsetSec: 0,         // Global accumulated delay (+/- seconds)
+        showStartTime: '09:00:00',
+        warnThresholdSec: 120,
+        dangerThresholdSec: 30,
+        delayOffsetSec: 0,
         playback: {
-          status: 'stopped',       // 'stopped' | 'running' | 'paused' | 'roll'
+          status: 'stopped',
           activeCueId: 'cue-102',
-          cueStartTimestamp: null, // Epoch ms when active cue started (adjusted for pause)
-          pausedElapsedSec: 0      // Elapsed seconds accumulated before pause
+          cueStartTimestamp: null,
+          pausedElapsedSec: 0
         },
         stageMessage: {
           text: '',
           visible: false,
           blink: false,
           fullscreen: false,
-          align: 'center',      // 'center' | 'left'
-          scale: 'auto',        // 'auto' | 'sm' | 'md' | 'lg' | 'xl'
+          align: 'center',
+          scale: 'auto',
           showMiniTimer: true
         },
         messageTemplates: [
@@ -1013,18 +1008,14 @@
         ],
         stageBg: '#0b0b0d',
         items: [
-          {
-            id: 'grp-1',
-            type: 'group',
-            title: '01 // PRE-SHOW & DOORS'
-          },
+          { id: 'grp-1', type: 'group', title: '01 // PRE-SHOW & DOORS' },
           {
             id: 'cue-101',
             type: 'cue',
             cueNumber: '1',
             title: 'Doors Open & Ambient Lobby Loop',
             subtitle: 'House DJ & Venue Operations',
-            durationSec: 900, // 15m
+            durationSec: 900,
             color: 'zinc',
             notes: {
               audio: 'House BGM Playlist @ -18dB; check handheld RF 1-4',
@@ -1035,23 +1026,15 @@
             isPublic: true,
             skip: false
           },
-          {
-            id: 'ms-1',
-            type: 'milestone',
-            title: 'HOUSE DOORS LOCKED — 5 MIN TO BROADCAST'
-          },
-          {
-            id: 'grp-2',
-            type: 'group',
-            title: '02 // OPENING CEREMONY'
-          },
+          { id: 'ms-1', type: 'milestone', title: 'HOUSE DOORS LOCKED — 5 MIN TO BROADCAST' },
+          { id: 'grp-2', type: 'group', title: '02 // OPENING CEREMONY' },
           {
             id: 'cue-102',
             type: 'cue',
             cueNumber: '2',
             title: 'Opening Title Sequence & Light Show',
             subtitle: 'Broadcast Opener — Timecode Sync',
-            durationSec: 180, // 3m
+            durationSec: 180,
             color: 'violet',
             notes: {
               audio: 'Play Timecode Opener Stems + Sub Drop',
@@ -1068,7 +1051,7 @@
             cueNumber: '3',
             title: 'Opening Keynote: Autonomous Futures',
             subtitle: 'Elena Vance — Chief Executive Officer',
-            durationSec: 1200, // 20m
+            durationSec: 1200,
             color: 'emerald',
             notes: {
               audio: 'Unmute DPA 4066 Headset #1; mute BGM',
@@ -1085,7 +1068,7 @@
             cueNumber: '4',
             title: 'Live Product Reveal & Demo',
             subtitle: 'Marcus Chen — VP of Hardware Engineering',
-            durationSec: 900, // 15m
+            durationSec: 900,
             color: 'sky',
             notes: {
               audio: 'Headset #2 Live + Demo Table Stereo DI',
@@ -1096,18 +1079,14 @@
             isPublic: true,
             skip: false
           },
-          {
-            id: 'grp-3',
-            type: 'group',
-            title: '03 // EXECUTIVE FIRESIDE & CLOSING'
-          },
+          { id: 'grp-3', type: 'group', title: '03 // EXECUTIVE FIRESIDE & CLOSING' },
           {
             id: 'cue-105',
             type: 'cue',
             cueNumber: '5',
             title: 'Fireside Chat: AI Infrastructure at Scale',
             subtitle: 'Moderated by Sarah Jenkins w/ Guest Panel',
-            durationSec: 1500, // 25m
+            durationSec: 1500,
             color: 'amber',
             notes: {
               audio: 'Open Lavs 3, 4, 5 + Audience Throwbox on standby',
@@ -1124,7 +1103,7 @@
             cueNumber: '6',
             title: 'Closing Remarks & Walk-Out',
             subtitle: 'Elena Vance — Wrap & Networking Call',
-            durationSec: 300, // 5m
+            durationSec: 300,
             color: 'rose',
             notes: {
               audio: 'Headset #1 Live; swell walk-out bed on applause',
@@ -1139,7 +1118,21 @@
       };
     }
 
-    // Load saved state or fallback to demo show
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.items)) {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.warn('Failed to read localStorage state, using default.', e);
+      }
+      return createDefaultState();
+    }
+
     let appState = loadState();
     const urlParams = new URLSearchParams(window.location.search);
     const hashParams = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
@@ -1148,17 +1141,15 @@
     let remoteRoomParam = urlParams.get('room') || hashParams.get('room') || '';
     let cuesheetDeptFilter = 'all';
     let timelinePxPerMin = 4;
-    let lastRenderedStructureHash = '';
 
-    // Cross-Laptop WebRTC PeerJS Sync State
     const PERMANENT_ROOM_KEY = 'cueflow_permanent_room_code_v1';
-    peerInstance = null;
-    hostConnections = [];
-    clientConnection = null;
-    isRemoteReceiver = false;
-    remoteClockSkewMs = 0; // Difference between Host Date.now() and Receiver Date.now()
-    remoteSyncInterval = null;
-    remoteHeartbeatInterval = null;
+    let peerInstance = null;
+    let hostConnections = [];
+    let clientConnection = null;
+    let isRemoteReceiver = false;
+    let remoteClockSkewMs = 0;
+    let remoteSyncInterval = null;
+    let remoteHeartbeatInterval = null;
     let myRoomCode = localStorage.getItem(PERMANENT_ROOM_KEY);
     if (!myRoomCode) {
       myRoomCode = 'CF-' + Math.floor(1000 + Math.random() * 9000);
@@ -1166,6 +1157,37 @@
     }
     let selectedRemoteOutputView = 'stage';
 
+    function getSyncedNowMs() {
+      return isRemoteReceiver ? (Date.now() + remoteClockSkewMs) : Date.now();
+    }
+
+    function saveAndBroadcast(rebuildDOM = false) {
+      if (isRemoteReceiver) return;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.warn('Storage quota exceeded or restricted', e);
+      }
+      if (syncChannel) {
+        syncChannel.postMessage({ type: 'STATE_UPDATE', state: appState, rebuildDOM });
+      }
+      broadcastToRemotePeers(rebuildDOM);
+
+      if (window._cueflowPopupRef && !window._cueflowPopupRef.closed) {
+        try {
+          window._cueflowPopupRef.postMessage({ type: 'CUEFLOW_DIRECT_STATE', state: appState, rebuildDOM }, '*');
+        } catch (_) {}
+      }
+
+      if (rebuildDOM) {
+        renderAllStaticViews();
+      }
+      updateRealtimeTick();
+    }
+
+    // =====================================================================
+    // CROSS-LAPTOP LIVE SYNC ENGINE (WebRTC PeerJS Host & Receiver)
+    // =====================================================================
     function editPermanentRoomCode() {
       const box = document.getElementById('custom-room-id-box');
       const input = document.getElementById('custom-room-id-input');
@@ -1203,69 +1225,6 @@
       showToast(`Room ID permanen disimpan: ${myRoomCode}`, 'emerald');
     }
 
-    function getSyncedNowMs() {
-      return isRemoteReceiver ? (Date.now() + remoteClockSkewMs) : Date.now();
-    }
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.items)) {
-            return parsed;
-          }
-        }
-      } catch (e) {
-        console.warn('Failed to read localStorage state, using default.', e);
-      }
-      return createDefaultState();
-    }
-
-    function saveAndBroadcast(rebuildDOM = false) {
-      if (isRemoteReceiver) return; // Receiver mirrors host state
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-      } catch (e) {
-        console.warn('Storage quota exceeded or restricted', e);
-      }
-      if (syncChannel) {
-        syncChannel.postMessage({ type: 'STATE_UPDATE', state: appState, rebuildDOM });
-      }
-      // Broadcast to all connected remote laptops via WebRTC
-      broadcastToRemotePeers(rebuildDOM);
-
-      // Also push directly to opened popup window if present
-      if (window._cueflowPopupRef && !window._cueflowPopupRef.closed) {
-        try {
-          window._cueflowPopupRef.postMessage({ type: 'CUEFLOW_DIRECT_STATE', state: appState, rebuildDOM }, '*');
-        } catch (_) {}
-      }
-
-      if (rebuildDOM) {
-        renderAllStaticViews();
-      }
-      updateRealtimeTick();
-    }
-
-    /**
-     * =========================================================================
-     * CROSS-LAPTOP LIVE SYNC ENGINE (WebRTC PeerJS Host & Receiver w/ Sandbox Guard)
-     * =========================================================================
-     */
-    function isWebSocketRestrictedEnv() {
-      try {
-        const origin = window.location.origin || '';
-        const href = window.location.href || '';
-        if (href.startsWith('about:') || href.startsWith('blob:') || origin === 'null') {
-          return true;
-        }
-        return false;
-      } catch (_) {
-        return true;
-      }
-    }
-
     function initPeerHost() {
       if (typeof Peer === 'undefined' || isRemoteReceiver) return;
       if (peerInstance && !peerInstance.destroyed) return;
@@ -1293,7 +1252,6 @@
           if (hostDot) hostDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
           if (badgeLabel) badgeLabel.textContent = `Sync: ${myRoomCode}`;
 
-          // Keep-alive & periodic state sync every 2s for late/reconnecting receivers
           if (remoteHeartbeatInterval) clearInterval(remoteHeartbeatInterval);
           remoteHeartbeatInterval = setInterval(() => {
             if (hostConnections.length > 0) {
@@ -1313,31 +1271,26 @@
             } catch (_) {}
           };
 
-          if (conn.open) {
-            sendInitialState();
-          } else {
-            conn.on('open', sendInitialState);
-          }
+          if (conn.open) sendInitialState();
+          else conn.on('open', sendInitialState);
 
           conn.on('data', (msg) => {
-            if (msg && msg.type === 'PING_CLOCK') {
+            if (!msg) return;
+            if (msg.type === 'PING_CLOCK') {
               try {
                 conn.send({ type: 'PONG_CLOCK', clientSendTime: msg.clientSendTime, hostNow: Date.now() });
               } catch (_) {}
-            } else if (msg && msg.type === 'REQUEST_FULL_STATE') {
+            } else if (msg.type === 'REQUEST_FULL_STATE') {
               sendInitialState();
             }
           });
 
-          conn.on('close', () => {
+          const cleanupConn = () => {
             hostConnections = hostConnections.filter(c => c !== conn);
             updateRemoteClientCount();
-          });
-
-          conn.on('error', () => {
-            hostConnections = hostConnections.filter(c => c !== conn);
-            updateRemoteClientCount();
-          });
+          };
+          conn.on('close', cleanupConn);
+          conn.on('error', cleanupConn);
         });
 
         peerInstance.on('disconnected', () => {
@@ -1350,7 +1303,6 @@
           if (err && err.type === 'unavailable-id') {
             if (statusText) statusText.textContent = `Menunggu ID ${myRoomCode} siap...`;
             if (hostDot) hostDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
-            // Keep the exact same permanent Room ID and retry cleanly after previous session releases
             setTimeout(() => {
               if (peerInstance && !peerInstance.destroyed) {
                 peerInstance.destroy();
@@ -1363,7 +1315,7 @@
             if (hostDot) hostDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400';
           }
         });
-      } catch (err) {
+      } catch (_) {
         if (statusText) statusText.textContent = 'Sync Lokal Aktif';
         if (hostDot) hostDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400';
       }
@@ -1382,6 +1334,7 @@
       if (remoteHeartbeatInterval) clearInterval(remoteHeartbeatInterval);
       if (peerInstance && !peerInstance.destroyed) {
         peerInstance.destroy();
+        peerInstance = null;
       }
 
       if (targetView) {
@@ -1409,7 +1362,6 @@
           const hostPeerId = `cueflow-live-${cleanCode.toLowerCase()}`;
           clientConnection = peerInstance.connect(hostPeerId, { reliable: true });
 
-          // Fallback retry if connection handshake takes too long
           const connectTimeout = setTimeout(() => {
             if (!clientConnection || !clientConnection.open) {
               connectAsRemoteReceiver(cleanCode, targetView);
@@ -1483,7 +1435,6 @@
       const targetView = selectedRemoteOutputView || 'stage';
       const isCleanPopup = targetView !== 'cuesheet';
 
-      // Clone full document and pre-configure it to auto-connect to myRoomCode on any laptop!
       const clonedDoc = document.documentElement.cloneNode(true);
       const bodyEl = clonedDoc.querySelector('body');
       if (bodyEl) {
@@ -1508,6 +1459,18 @@
     }
 
     function copyTextFallback(text, successMsg = 'Copied!') {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(successMsg, 'emerald');
+        }).catch(() => {
+          copyTextExecCommand(text, successMsg);
+        });
+      } else {
+        copyTextExecCommand(text, successMsg);
+      }
+    }
+
+    function copyTextExecCommand(text, successMsg) {
       const temp = document.createElement('textarea');
       temp.value = text;
       temp.style.position = 'fixed';
@@ -1546,9 +1509,6 @@
 
       const codeEl = document.getElementById('remote-room-code');
       if (codeEl) codeEl.textContent = myRoomCode;
-
-      const portableLabel = document.getElementById('remote-portable-room-label');
-      if (portableLabel) portableLabel.textContent = myRoomCode;
 
       updateRemoteClientCount();
       selectRemoteOutputView(selectedRemoteOutputView || 'stage');
@@ -1654,7 +1614,6 @@
       });
     }
 
-    // Listen for updates from other windows/tabs
     if (syncChannel) {
       syncChannel.onmessage = (event) => {
         if (event.data && event.data.type === 'STATE_UPDATE') {
@@ -1677,11 +1636,9 @@
       }
     });
 
-    /**
-     * =========================================================================
-     * 2. TIME & SCHEDULE CALCULATION HELPERS
-     * =========================================================================
-     */
+    // =====================================================================
+    // TIME & SCHEDULE CALCULATION HELPERS
+    // =====================================================================
     function timeStrToSeconds(hms) {
       const parts = (hms || '09:00:00').split(':').map(Number);
       const h = parts[0] || 0;
@@ -1690,13 +1647,12 @@
       return h * 3600 + m * 60 + s;
     }
 
-    function secondsToHMS(totalSec, includeSign = false) {
-      const sign = totalSec < 0 ? '-' : (includeSign && totalSec > 0 ? '+' : '');
+    function secondsToHMS(totalSec) {
       const abs = Math.abs(Math.floor(totalSec));
       const h = Math.floor(abs / 3600) % 24;
       const m = Math.floor((abs % 3600) / 60);
       const s = abs % 60;
-      return `${sign}${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     }
 
     function formatCountdown(remainingSec) {
@@ -1728,12 +1684,9 @@
         if (parts.length === 3) return (parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
       }
       const num = parseInt(clean, 10);
-      return isNaN(num) ? 0 : num * 60; // Treat plain number as minutes
+      return isNaN(num) ? 0 : num * 60;
     }
 
-    /**
-     * Computes exact scheduled & effective (with delay) start/end times for every item
-     */
     function computeSchedule() {
       let cursorSec = timeStrToSeconds(appState.showStartTime);
       let totalDurationSec = 0;
@@ -1761,21 +1714,20 @@
       return computedList.filter(i => i.type === 'cue' && !i.skip);
     }
 
-    /**
-     * =========================================================================
-     * 3. MASTER PLAYBACK TRANSPORT & DELAY OFFSET CONTROLLERS
-     * =========================================================================
-     */
+    // =====================================================================
+    // PLAYBACK TRANSPORT & DELAY OFFSET CONTROLLERS
+    // =====================================================================
     function loadCue(cueId, autoStart = false) {
       const target = appState.items.find(i => i.id === cueId && i.type === 'cue');
       if (!target) return;
 
+      const nowMs = getSyncedNowMs();
       appState.playback.activeCueId = cueId;
       appState.playback.pausedElapsedSec = 0;
 
       if (autoStart) {
         appState.playback.status = 'running';
-        appState.playback.cueStartTimestamp = Date.now();
+        appState.playback.cueStartTimestamp = nowMs;
       } else {
         appState.playback.status = 'stopped';
         appState.playback.cueStartTimestamp = null;
@@ -1799,18 +1751,19 @@
         appState.playback.activeCueId = cues[0].id;
       }
 
+      const nowMs = getSyncedNowMs();
       if (appState.playback.status === 'running') {
-        const elapsed = (getSyncedNowMs() - (appState.playback.cueStartTimestamp || getSyncedNowMs())) / 1000;
+        const elapsed = (nowMs - (appState.playback.cueStartTimestamp || nowMs)) / 1000;
         appState.playback.pausedElapsedSec = Math.max(0, elapsed);
         appState.playback.status = 'paused';
         appState.playback.cueStartTimestamp = null;
       } else if (appState.playback.status === 'paused') {
         appState.playback.status = 'running';
-        appState.playback.cueStartTimestamp = getSyncedNowMs() - (appState.playback.pausedElapsedSec * 1000);
+        appState.playback.cueStartTimestamp = nowMs - (appState.playback.pausedElapsedSec * 1000);
       } else {
         appState.playback.status = 'running';
         appState.playback.pausedElapsedSec = 0;
-        appState.playback.cueStartTimestamp = getSyncedNowMs();
+        appState.playback.cueStartTimestamp = nowMs;
       }
 
       saveAndBroadcast(true);
@@ -1877,15 +1830,12 @@
       showToast('Show delay offset reset to 00:00.', 'emerald');
     }
 
-    /**
-     * Instantly adds or subtracts seconds (e.g. +60s / -60s) on the active cue timer
-     */
     function adjustActiveCueTime(deltaSec) {
       const { computed } = computeSchedule();
       const cues = getPlayableCues(computed);
       if (cues.length === 0) return;
 
-      let activeCue = cues.find(c => c.id === appState.playback.activeCueId) || cues[0];
+      const activeCue = cues.find(c => c.id === appState.playback.activeCueId) || cues[0];
       const item = appState.items.find(i => i.id === activeCue.id);
       if (!item) return;
 
@@ -1894,7 +1844,6 @@
       const actualDelta = newDur - currentDur;
       item.durationSec = newDur;
 
-      // In Roll Mode, also shift delayOffsetSec so wall-clock countdown reflects the adjustment
       if (appState.playback.status === 'roll') {
         appState.delayOffsetSec += actualDelta;
       }
@@ -1905,11 +1854,9 @@
       showToast(`Active Timer ${sign}${absMin}m (Dur: ${formatDurationMMSS(newDur)})`, deltaSec >= 0 ? 'emerald' : 'amber');
     }
 
-    /**
-     * =========================================================================
-     * 4. RUNDOWN CRUD OPERATIONS (Add, Edit, Move, Clone, Delete)
-     * =========================================================================
-     */
+    // =====================================================================
+    // RUNDOWN CRUD OPERATIONS
+    // =====================================================================
     function addRundownItem(type = 'cue') {
       const id = `${type}-${Date.now()}`;
       const cueCount = appState.items.filter(i => i.type === 'cue').length + 1;
@@ -1935,7 +1882,7 @@
       showToast(`Added new ${type}.`, 'emerald');
     }
 
-    function updateItemField(id, fieldPath, rawValue) {
+    function updateItemField(id, fieldPath, rawValue, rebuild = true) {
       const item = appState.items.find(i => i.id === id);
       if (!item) return;
 
@@ -1948,7 +1895,7 @@
       } else {
         item[fieldPath] = rawValue;
       }
-      saveAndBroadcast(true);
+      saveAndBroadcast(rebuild);
     }
 
     function cycleItemColor(id) {
@@ -2000,7 +1947,9 @@
       showToast('Item removed.', 'zinc');
     }
 
-    // Stage Messages & Rich Formatting Engine (Dynamic & Editable Quick Templates)
+    // =====================================================================
+    // STAGE MESSAGES & QUICK TEMPLATES
+    // =====================================================================
     function getDefaultMessageTemplates() {
       return [
         {
@@ -2091,7 +2040,6 @@
       showToast(`Template "${tpl.name}" is now ON AIR.`, 'emerald');
     }
 
-    // Quick Template Manager Modal Functions
     function openSaveNewTemplateModal() {
       ensureMessageTemplates();
       const currentText = (appState.stageMessage.text || '').trim();
@@ -2118,11 +2066,8 @@
       const targetId = selectId || (appState.messageTemplates[0]?.id || null);
       renderTemplateModalSidebar(targetId);
 
-      if (targetId) {
-        loadTemplateIntoModalForm(targetId);
-      } else {
-        prepareNewTemplateForm();
-      }
+      if (targetId) loadTemplateIntoModalForm(targetId);
+      else prepareNewTemplateForm();
       if (window.lucide) lucide.createIcons();
     }
 
@@ -2265,11 +2210,8 @@
       appState.messageTemplates = appState.messageTemplates.filter(t => t.id !== id);
       saveAndBroadcast(true);
       const next = appState.messageTemplates[0];
-      if (next) {
-        loadTemplateIntoModalForm(next.id);
-      } else {
-        prepareNewTemplateForm();
-      }
+      if (next) loadTemplateIntoModalForm(next.id);
+      else prepareNewTemplateForm();
       showToast('Template deleted.', 'zinc');
     }
 
@@ -2290,11 +2232,9 @@
       const selected = val.slice(start, end);
 
       let replacement = '';
-      if (type === 'bold') {
-        replacement = selected ? `**${selected}**` : '**Bold Text**';
-      } else if (type === 'accent') {
-        replacement = selected ? `==${selected}==` : '==Highlighted Text==';
-      } else if (type === 'heading') {
+      if (type === 'bold') replacement = selected ? `**${selected}**` : '**Bold Text**';
+      else if (type === 'accent') replacement = selected ? `==${selected}==` : '==Highlighted Text==';
+      else if (type === 'heading') {
         const prefix = (start > 0 && val[start - 1] !== '\n') ? '\n# ' : '# ';
         replacement = selected ? `${prefix}${selected}` : `${prefix}HEADING TITLE`;
       } else if (type === 'bullet') {
@@ -2332,18 +2272,13 @@
           content = content.slice(2);
         }
 
-        // Escape HTML first, then apply inline markdown-style tags
         let safe = escapeHtml(content);
         safe = safe.replace(/\*\*(.+?)\*\*/g, '<strong class="font-black">$1</strong>');
         safe = safe.replace(/==(.+?)==/g, '<span class="msg-accent">$1</span>');
         safe = safe.replace(/\[accent\](.+?)\[\/accent\]/gi, '<span class="msg-accent">$1</span>');
 
-        if (isHeading) {
-          return `<div class="msg-heading">${safe}</div>`;
-        }
-        if (isBullet) {
-          return `<div class="my-[0.18em]"><span class="msg-bullet"><span class="opacity-75">•</span><span>${safe}</span></span></div>`;
-        }
+        if (isHeading) return `<div class="msg-heading">${safe}</div>`;
+        if (isBullet) return `<div class="my-[0.18em]"><span class="msg-bullet"><span class="opacity-75">•</span><span>${safe}</span></span></div>`;
         return `<div class="my-[0.12em]">${safe}</div>`;
       }).join('');
     }
@@ -2353,17 +2288,10 @@
       const lineCount = Math.max(1, lines.length);
       const maxLineLen = lines.reduce((m, l) => Math.max(m, l.length), 0);
 
-      const scaleMultipliers = {
-        auto: 1.0,
-        sm: 0.72,
-        md: 0.92,
-        lg: 1.18,
-        xl: 1.42
-      };
+      const scaleMultipliers = { auto: 1.0, sm: 0.72, md: 0.92, lg: 1.18, xl: 1.42 };
       const mult = scaleMultipliers[scaleMode] || 1.0;
 
       if (isFullscreen) {
-        // Auto-fit calculation tailored for 16:9 & LED walls so multi-line sponsor lists never clip
         let baseVw = 7.2;
         if (lineCount === 1 && maxLineLen <= 22) baseVw = 9.5;
         else if (lineCount <= 2 && maxLineLen <= 38) baseVw = 6.8;
@@ -2376,7 +2304,6 @@
         const finalVw = Math.max(1.4, Math.min(11, baseVw * mult));
         return `clamp(1.25rem, ${finalVw.toFixed(2)}vw, 9.5rem)`;
       } else {
-        // Banner mode sizing
         let baseRem = 2.1;
         if (lineCount === 1 && maxLineLen <= 32) baseRem = 2.5;
         else if (lineCount === 2) baseRem = 1.75;
@@ -2384,16 +2311,6 @@
         const finalRem = Math.max(0.95, Math.min(3.4, baseRem * mult));
         return `${finalRem.toFixed(2)}rem`;
       }
-    }
-
-    function sendQuickMessage(text) {
-      document.getElementById('stage-message-input').value = text;
-      appState.stageMessage.text = text;
-      appState.stageMessage.visible = true;
-      appState.stageMessage.blink = document.getElementById('msg-blink-toggle').checked;
-      appState.stageMessage.fullscreen = document.getElementById('msg-fullscreen-toggle').checked;
-      saveAndBroadcast(true);
-      showToast('Stage message ON AIR.', 'amber');
     }
 
     function exitTakeoverOnly() {
@@ -2407,7 +2324,9 @@
       saveAndBroadcast(true);
     }
 
-    // Import / Export / Demo Reset
+    // =====================================================================
+    // EXCEL / JSON / CSV EXPORT, IMPORT & PRINT
+    // =====================================================================
     function exportRundownExcel() {
       if (typeof XLSX === 'undefined') {
         showToast('Library Excel sedang dimuat, coba sesaat lagi.', 'amber');
@@ -2447,22 +2366,10 @@
 
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.aoa_to_sheet(sheetData);
-
-      // Auto-configure readable column widths in Excel
       ws['!cols'] = [
-        { wch: 8 },  // Cue #
-        { wch: 11 }, // Type
-        { wch: 11 }, // Start
-        { wch: 10 }, // Duration
-        { wch: 11 }, // End
-        { wch: 34 }, // Segment Title
-        { wch: 28 }, // Subtitle
-        { wch: 30 }, // Audio
-        { wch: 30 }, // Lighting
-        { wch: 30 }, // Video / LED
-        { wch: 30 }, // Stage
-        { wch: 8 },  // Public
-        { wch: 10 }  // Status
+        { wch: 8 }, { wch: 11 }, { wch: 11 }, { wch: 10 }, { wch: 11 },
+        { wch: 34 }, { wch: 28 }, { wch: 30 }, { wch: 30 }, { wch: 30 },
+        { wch: 30 }, { wch: 8 }, { wch: 10 }
       ];
 
       XLSX.utils.book_append_sheet(wb, ws, 'Rundown');
@@ -2477,22 +2384,10 @@
 
       const rowsHtml = computed.map(item => {
         if (item.type === 'group') {
-          return `
-            <tr style="background:#f4f4f5;font-weight:800;">
-              <td colspan="9" style="padding:8px 10px;border:1px solid #d4d4d8;text-transform:uppercase;font-size:11px;letter-spacing:0.04em;">
-                ${escapeHtml(item.title)}
-              </td>
-            </tr>
-          `;
+          return `<tr style="background:#f4f4f5;font-weight:800;"><td colspan="9" style="padding:8px 10px;border:1px solid #d4d4d8;text-transform:uppercase;font-size:11px;letter-spacing:0.04em;">${escapeHtml(item.title)}</td></tr>`;
         }
         if (item.type === 'milestone') {
-          return `
-            <tr style="background:#f0f9ff;font-weight:700;">
-              <td style="padding:6px 10px;border:1px solid #d4d4d8;font-family:monospace;font-size:11px;">FLAG</td>
-              <td style="padding:6px 10px;border:1px solid #d4d4d8;font-family:monospace;font-size:11px;">${secondsToHMS(item.effStartSec)}</td>
-              <td colspan="7" style="padding:6px 10px;border:1px solid #d4d4d8;font-size:11px;">${escapeHtml(item.title)}</td>
-            </tr>
-          `;
+          return `<tr style="background:#f0f9ff;font-weight:700;"><td style="padding:6px 10px;border:1px solid #d4d4d8;font-family:monospace;font-size:11px;">FLAG</td><td style="padding:6px 10px;border:1px solid #d4d4d8;font-family:monospace;font-size:11px;">${secondsToHMS(item.effStartSec)}</td><td colspan="7" style="padding:6px 10px;border:1px solid #d4d4d8;font-size:11px;">${escapeHtml(item.title)}</td></tr>`;
         }
 
         return `
@@ -2569,7 +2464,6 @@
         </html>
       `;
 
-      // Try dedicated clean print window first (bypasses sandboxed iframe window.print blocks)
       const printWin = window.open('', '_blank', 'width=1100,height=780');
       if (printWin) {
         printWin.document.open();
@@ -2578,7 +2472,6 @@
         return;
       }
 
-      // Fallback to hidden iframe print if popup blocker is active
       let printFrame = document.getElementById('cueflow-print-frame');
       if (printFrame) printFrame.remove();
       printFrame = document.createElement('iframe');
@@ -2665,7 +2558,6 @@
             const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
             const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
 
-            // Find header row index ('Cue #' or 'Type')
             let headerIdx = rows.findIndex(r => Array.isArray(r) && (String(r[0]).toLowerCase().includes('cue') || String(r[1]).toLowerCase() === 'type'));
             if (headerIdx === -1) headerIdx = 0;
 
@@ -2752,17 +2644,14 @@
               }
             }
           }
-        } catch (err) {
+        } catch (_) {
           showToast('Error parsing imported file.', 'red');
         }
         e.target.value = '';
       };
 
-      if (isExcel) {
-        reader.readAsArrayBuffer(file);
-      } else {
-        reader.readAsText(file);
-      }
+      if (isExcel) reader.readAsArrayBuffer(file);
+      else reader.readAsText(file);
     });
 
     function confirmResetDemo() {
@@ -2777,11 +2666,9 @@
       );
     }
 
-    /**
-     * =========================================================================
-     * 5. VIEW SWITCHING, POPUP WINDOW & UI HELPERS
-     * =========================================================================
-     */
+    // =====================================================================
+    // VIEW SWITCHING, POPUP WINDOW & FULLSCREEN
+    // =====================================================================
     function switchView(viewName) {
       currentView = viewName;
       document.querySelectorAll('.view-section').forEach(sec => {
@@ -2813,7 +2700,6 @@
       btn.addEventListener('click', () => switchView(btn.dataset.view));
     });
 
-    // Open Dedicated Clean Stage Timer Page (for hosted website / confidence monitor)
     function openCleanStagePage() {
       const href = window.location.href || '';
       const isHostedHttp = (href.startsWith('http://') || href.startsWith('https://')) && !href.includes('googleusercontent.com');
@@ -2829,7 +2715,6 @@
         return;
       }
 
-      // Fallback when running inside local preview / sandboxed iframe
       const popupWin = window.open('', 'CueFlowCleanStageTimer', 'width=1280,height=720,menubar=no,toolbar=no,location=no,status=no');
       if (!popupWin) {
         switchView('stage');
@@ -2853,7 +2738,6 @@
       showToast('Laman khusus Stage Timer dibuka!', 'emerald');
     }
 
-    // Open Synced Secondary Output Window
     document.getElementById('btn-popup-window').addEventListener('click', () => {
       const popupView = ['stage', 'backstage', 'clock', 'operator'].includes(currentView) ? currentView : 'stage';
       const popupWin = window.open('', 'CueFlowOutputWindow', 'width=1280,height=720,menubar=no,toolbar=no,location=no,status=no');
@@ -2863,12 +2747,12 @@
         return;
       }
 
-      // Clone current full HTML document into the popup window so it works inside Google Sites / sandboxed iframes / srcdoc
       const clonedDoc = document.documentElement.cloneNode(true);
       const bodyEl = clonedDoc.querySelector('body');
       if (bodyEl) {
         bodyEl.setAttribute('data-force-view', popupView);
         bodyEl.setAttribute('data-force-popup', '1');
+        bodyEl.setAttribute('data-force-room', myRoomCode);
       }
 
       const fullHtml = '<!DOCTYPE html>\n' + clonedDoc.outerHTML;
@@ -2876,7 +2760,6 @@
       popupWin.document.write(fullHtml);
       popupWin.document.close();
 
-      // Bridge live state directly via postMessage as an extra fallback if BroadcastChannel is isolated
       setTimeout(() => {
         try {
           popupWin.postMessage({ type: 'CUEFLOW_DIRECT_STATE', state: appState, rebuildDOM: true }, '*');
@@ -2951,7 +2834,6 @@
       }
       const nativeEl = getNativeFullscreenElement();
 
-      // Exit fullscreen (either native or kiosk fallback)
       if (nativeEl || isKioskFullscreenFallback) {
         isKioskFullscreenFallback = false;
         if (nativeEl) {
@@ -2966,7 +2848,6 @@
         return;
       }
 
-      // Attempt native browser Fullscreen API synchronously inside the user click gesture
       const rootEl = document.documentElement;
       const reqFn = rootEl.requestFullscreen ||
         rootEl.webkitRequestFullscreen ||
@@ -2991,9 +2872,7 @@
             updateFullscreenButtonsUI();
             return;
           }
-        } catch (_) {
-          // Fallback below
-        }
+        } catch (_) {}
       }
 
       isKioskFullscreenFallback = true;
@@ -3031,7 +2910,7 @@
         zinc: 'bg-[#161618] border-[#2a2a30] text-zinc-200'
       };
       toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border shadow-2xl text-xs font-semibold flex items-center gap-2 transition-all duration-300 ${colors[tone] || colors.zinc}`;
-      toast.innerHTML = `<span class="w-2 h-2 rounded-full bg-current"></span><span>${message}</span>`;
+      toast.innerHTML = `<span class="w-2 h-2 rounded-full bg-current"></span><span>${escapeHtml(message)}</span>`;
       container.appendChild(toast);
       setTimeout(() => {
         toast.style.opacity = '0';
@@ -3059,11 +2938,9 @@
       };
     }
 
-    /**
-     * =========================================================================
-     * 6. STATIC DOM RENDERERS (Editor, Cuesheet, Operator Stack, Timeline)
-     * =========================================================================
-     */
+    // =====================================================================
+    // STATIC DOM RENDERERS
+    // =====================================================================
     function getColorHex(colorId) {
       const found = TAG_COLORS.find(c => c.id === colorId);
       return found ? found.hex : '#10b981';
@@ -3072,11 +2949,9 @@
     function renderAllStaticViews() {
       const { computed, totalDurationSec } = computeSchedule();
 
-      // Sync top header metadata
       document.getElementById('header-show-title').textContent = appState.showTitle;
       document.getElementById('header-total-runtime').textContent = secondsToHMS(totalDurationSec);
 
-      // Sync Editor inputs
       const startInput = document.getElementById('input-show-start');
       if (document.activeElement !== startInput) startInput.value = appState.showStartTime;
       const titleInput = document.getElementById('input-show-title');
@@ -3087,7 +2962,6 @@
       const dangerInput = document.getElementById('input-danger-sec');
       if (document.activeElement !== dangerInput) dangerInput.value = appState.dangerThresholdSec;
 
-      // Ensure backward-compatible defaults on stageMessage
       appState.stageMessage = Object.assign({
         text: '',
         visible: false,
@@ -3137,7 +3011,6 @@
         }
       }
 
-      // Sync stage background color across windows
       const stageEl = document.getElementById('view-stage');
       if (stageEl && appState.stageBg) {
         stageEl.style.backgroundColor = appState.stageBg;
@@ -3209,7 +3082,6 @@
           `;
         }
 
-        // Standard Cue Row
         const colorHex = getColorHex(item.color);
         const rowBg = isActive
           ? 'bg-emerald-950/30 border-l-4 border-l-emerald-500'
@@ -3217,7 +3089,6 @@
 
         return `
           <tr class="${rowBg} transition-colors group">
-            <!-- Reorder -->
             <td class="py-2 pl-3 pr-1 align-top">
               <div class="flex items-center gap-0.5 mt-1">
                 <button onclick="moveItem(${index}, -1)" class="p-1 hover:bg-[#27272c] rounded text-zinc-500 hover:text-white"><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i></button>
@@ -3225,45 +3096,40 @@
               </div>
             </td>
 
-            <!-- Cue # -->
             <td class="py-2 px-2 align-top">
               <input type="text" value="${escapeHtml(item.cueNumber || '')}" onchange="updateItemField('${item.id}', 'cueNumber', this.value)"
                 class="editable-input font-mono text-xs font-bold text-zinc-300 w-12 px-1.5 py-1 text-center" />
             </td>
 
-            <!-- Start Time -->
             <td class="py-2 px-2 align-top font-mono text-xs tabular-nums">
               <div class="mt-1.5 ${appState.delayOffsetSec !== 0 ? 'text-amber-300 font-semibold' : 'text-zinc-300'}">${secondsToHMS(item.effStartSec)}</div>
               ${appState.delayOffsetSec !== 0 ? `<div class="text-[10px] text-zinc-500 line-through">${secondsToHMS(item.schedStartSec)}</div>` : ''}
             </td>
 
-            <!-- Duration (Inline Editable mm:ss) -->
             <td class="py-2 px-2 align-top">
               <input type="text" value="${formatDurationMMSS(item.durationSec)}" onchange="updateItemField('${item.id}', 'durationSec', this.value)"
                 class="editable-input font-mono text-xs font-semibold text-emerald-400 w-20 px-2 py-1 tabular-nums" />
             </td>
 
-            <!-- End Time -->
             <td class="py-2 px-2 align-top font-mono text-xs text-zinc-400 tabular-nums">
               <div class="mt-1.5">${secondsToHMS(item.effEndSec)}</div>
             </td>
 
-            <!-- Colour Tag Picker -->
             <td class="py-2 px-2 align-top">
               <button onclick="cycleItemColor('${item.id}')" title="Click to cycle cue color tag"
                 class="mt-1.5 w-5 h-5 rounded-md border border-white/20 shadow-sm transition hover:scale-110"
                 style="background-color: ${colorHex}"></button>
-            <!-- Title & Multi-line Presenter / VIP Greetings List -->
+            </td>
+
             <td class="py-2 px-2 align-top">
               <input type="text" value="${escapeHtml(item.title)}" onchange="updateItemField('${item.id}', 'title', this.value)"
                 class="editable-input font-semibold text-xs text-white w-full px-2 py-1" />
-              <textarea rows="2" placeholder="Presenter / VIP Greetings List (Tekan Enter untuk baris baru)..."
+              <textarea rows="2" placeholder="Presenter / VIP Greetings List..."
                 oninput="autoGrowTextarea(this)"
                 onchange="updateItemField('${item.id}', 'subtitle', this.value)"
                 class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 mt-0.5 resize-y leading-relaxed min-h-[44px]">${escapeHtml(item.subtitle || '')}</textarea>
             </td>
 
-            <!-- Department Notes -->
             <td class="py-2 px-2 align-top">
               <textarea rows="2" placeholder="Audio..." onchange="updateItemField('${item.id}', 'notes.audio', this.value)"
                 class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 resize-none leading-snug">${escapeHtml(item.notes?.audio || '')}</textarea>
@@ -3281,7 +3147,6 @@
                 class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 resize-none leading-snug">${escapeHtml(item.notes?.stage || '')}</textarea>
             </td>
 
-            <!-- Public / Skip Toggles -->
             <td class="py-2 px-2 align-top">
               <div class="flex items-center justify-center gap-1 mt-1">
                 <button onclick="toggleItemFlag('${item.id}', 'isPublic')" title="Toggle Backstage/Public Visibility"
@@ -3295,7 +3160,6 @@
               </div>
             </td>
 
-            <!-- Row Actions: Load, Start, Clone, Delete -->
             <td class="py-2 pr-3 pl-2 align-top text-right">
               <div class="flex items-center justify-end gap-1 mt-1">
                 <button onclick="loadCue('${item.id}', false)" title="Load Cue" class="px-2 py-1 rounded bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-[10px] font-mono font-bold text-zinc-200">
@@ -3325,19 +3189,10 @@
 
       container.innerHTML = computed.map((item, idx) => {
         if (item.type === 'group') {
-          return `
-            <div class="px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-amber-400 bg-[#161618] border border-[#2a2a30] rounded-lg">
-              ${escapeHtml(item.title)}
-            </div>
-          `;
+          return `<div class="px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-amber-400 bg-[#161618] border border-[#2a2a30] rounded-lg">${escapeHtml(item.title)}</div>`;
         }
         if (item.type === 'milestone') {
-          return `
-            <div class="px-3 py-1 text-[11px] font-mono text-sky-400 flex items-center gap-2">
-              <span>⚑ ${secondsToHMS(item.effStartSec)}</span>
-              <span>— ${escapeHtml(item.title)}</span>
-            </div>
-          `;
+          return `<div class="px-3 py-1 text-[11px] font-mono text-sky-400 flex items-center gap-2"><span>⚑ ${secondsToHMS(item.effStartSec)}</span><span>— ${escapeHtml(item.title)}</span></div>`;
         }
 
         const isCurrent = item.id === appState.playback.activeCueId;
@@ -3345,11 +3200,8 @@
         const colorHex = getColorHex(item.color);
 
         let cardStyle = 'bg-[#161618] border-[#2a2a30] hover:border-zinc-600';
-        if (isCurrent) {
-          cardStyle = 'bg-emerald-950/35 border-emerald-500 ring-1 ring-emerald-500/40';
-        } else if (isPast || item.skip) {
-          cardStyle = 'bg-[#121214] border-[#222226] opacity-50';
-        }
+        if (isCurrent) cardStyle = 'bg-emerald-950/35 border-emerald-500 ring-1 ring-emerald-500/40';
+        else if (isPast || item.skip) cardStyle = 'bg-[#121214] border-[#222226] opacity-50';
 
         return `
           <div id="op-row-${item.id}" onclick="loadCue('${item.id}', false)"
@@ -3391,22 +3243,10 @@
 
       tbody.innerHTML = computed.map(item => {
         if (item.type === 'group') {
-          return `
-            <tr class="bg-[#1e1e22]">
-              <td colspan="9" class="py-2.5 px-3 font-mono text-xs font-extrabold uppercase tracking-wider text-amber-400">
-                ${escapeHtml(item.title)}
-              </td>
-            </tr>
-          `;
+          return `<tr class="bg-[#1e1e22]"><td colspan="9" class="py-2.5 px-3 font-mono text-xs font-extrabold uppercase tracking-wider text-amber-400">${escapeHtml(item.title)}</td></tr>`;
         }
         if (item.type === 'milestone') {
-          return `
-            <tr class="bg-sky-950/25">
-              <td class="py-2 px-3 font-mono text-xs text-sky-400">FLAG</td>
-              <td class="py-2 px-3 font-mono text-xs text-sky-300 tabular-nums">${secondsToHMS(item.effStartSec)}</td>
-              <td colspan="7" class="py-2 px-3 font-mono text-xs font-bold text-sky-300">${escapeHtml(item.title)}</td>
-            </tr>
-          `;
+          return `<tr class="bg-sky-950/25"><td class="py-2 px-3 font-mono text-xs text-sky-400">FLAG</td><td class="py-2 px-3 font-mono text-xs text-sky-300 tabular-nums">${secondsToHMS(item.effStartSec)}</td><td colspan="7" class="py-2 px-3 font-mono text-xs font-bold text-sky-300">${escapeHtml(item.title)}</td></tr>`;
         }
 
         const isCurrent = item.id === appState.playback.activeCueId;
@@ -3431,7 +3271,6 @@
       }).join('');
     }
 
-    // Cuesheet filter buttons
     document.querySelectorAll('.dept-filter-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         cuesheetDeptFilter = btn.dataset.dept;
@@ -3500,7 +3339,6 @@
 
       canvas.style.width = `${totalWidthPx + 80}px`;
 
-      // Time Ruler Ticks every 5 minutes
       let ticksHtml = '';
       for (let m = 0; m <= totalSpanMin; m += 5) {
         const leftPx = m * timelinePxPerMin;
@@ -3512,7 +3350,6 @@
         `;
       }
 
-      // Cue Blocks
       const blocksHtml = cues.map(cue => {
         const offsetMin = (cue.effStartSec - startSec) / 60;
         const durMin = Math.max(1, cue.durationSec / 60);
@@ -3545,11 +3382,9 @@
       `;
     }
 
-    /**
-     * =========================================================================
-     * 7. HIGH-FREQUENCY REAL-TIME TICK LOOP (60fps / 100ms Precision Engine)
-     * =========================================================================
-     */
+    // =====================================================================
+    // HIGH-FREQUENCY REAL-TIME TICK LOOP
+    // =====================================================================
     function initStudioClockDots() {
       const group = document.getElementById('clock-led-dots');
       if (!group) return;
@@ -3572,7 +3407,6 @@
       const wallHMS = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
       const nowSecondsOfDay = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() + (now.getMilliseconds() / 1000);
 
-      // Update all Wall Clocks across views
       document.getElementById('header-wall-clock').textContent = wallHMS;
       document.getElementById('mini-wall-clock').textContent = wallHMS;
       document.getElementById('stage-wall-clock').textContent = wallHMS;
@@ -3582,7 +3416,6 @@
       const dateOptions = { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' };
       document.getElementById('clock-date-str').textContent = now.toLocaleDateString('en-US', dateOptions).toUpperCase();
 
-      // Update Studio Clock LED Dots
       const currentSec = now.getSeconds();
       for (let i = 0; i < 60; i++) {
         const dot = document.getElementById(`clock-dot-${i}`);
@@ -3594,11 +3427,9 @@
         }
       }
 
-      // Compute active cue & countdown telemetry
       const { computed } = computeSchedule();
       const cues = getPlayableCues(computed);
 
-      // Handle Roll Mode auto-selection based on wall-clock time
       if (appState.playback.status === 'roll' && cues.length > 0) {
         const rollingCue = cues.find(c => nowSecondsOfDay >= c.effStartSec && nowSecondsOfDay < c.effEndSec);
         if (rollingCue && rollingCue.id !== appState.playback.activeCueId) {
@@ -3607,7 +3438,7 @@
         }
       }
 
-      let activeCue = cues.find(c => c.id === appState.playback.activeCueId) || cues[0] || null;
+      const activeCue = cues.find(c => c.id === appState.playback.activeCueId) || cues[0] || null;
       let nextCueObj = null;
       if (activeCue) {
         const activeIdx = cues.findIndex(c => c.id === activeCue.id);
@@ -3634,7 +3465,6 @@
         ? Math.min(100, Math.max(0, (elapsedSec / activeCue.durationSec) * 100))
         : 0;
 
-      // Determine Timer State Color (Normal Emerald -> Warning Amber -> Danger/Overtime Red)
       const isOvertime = remainingSec < 0;
       const isDanger = !isOvertime && remainingSec <= appState.dangerThresholdSec && appState.playback.status !== 'stopped';
       const isWarning = !isOvertime && !isDanger && remainingSec <= appState.warnThresholdSec && appState.playback.status !== 'stopped';
@@ -3651,7 +3481,6 @@
 
       const formattedCountdown = formatCountdown(remainingSec);
 
-      // Update Transport Controls UI
       const playBtn = document.getElementById('btn-play-pause');
       const playLabel = document.getElementById('label-play-pause');
       const masterDot = document.getElementById('master-status-dot');
@@ -3675,7 +3504,6 @@
         ? 'px-2.5 py-1.5 rounded-md bg-sky-600 text-white border border-sky-400 font-bold text-xs flex items-center gap-1.5 transition'
         : 'px-2.5 py-1.5 rounded-md bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-400 font-semibold text-xs flex items-center gap-1.5 transition';
 
-      // Update Global Schedule Offset Badge
       const offsetBadge = document.getElementById('header-offset-badge');
       const opDelayBanner = document.getElementById('op-delay-banner');
       const stageDelayPill = document.getElementById('stage-delay-pill');
@@ -3716,7 +3544,6 @@
         bsDelayStatus.className = 'text-xs font-mono text-sky-400 mt-1';
       }
 
-      // Update Mini Monitor (Editor Inspector)
       document.getElementById('mini-cue-badge').textContent = activeCue ? `CUE ${activeCue.cueNumber}` : 'NO CUE';
       const miniCd = document.getElementById('mini-countdown');
       miniCd.textContent = formattedCountdown;
@@ -3727,7 +3554,6 @@
       document.getElementById('mini-cue-title').textContent = activeCue ? activeCue.title : 'No Active Cue';
       document.getElementById('mini-next-title').textContent = nextCueObj ? `Next: ${nextCueObj.title}` : 'Next: End of Show';
 
-      // Update Operator View
       if (activeCue) {
         document.getElementById('op-now-status-pill').textContent = `${appState.playback.status.toUpperCase()} • CUE ${activeCue.cueNumber}`;
         document.getElementById('op-now-times').textContent = `${secondsToHMS(activeCue.effStartSec)} → ${secondsToHMS(activeCue.effEndSec)}`;
@@ -3761,7 +3587,6 @@
       document.getElementById('op-next-title').textContent = nextCueObj ? nextCueObj.title : 'End of Rundown';
       document.getElementById('op-next-subtitle').textContent = nextCueObj ? (nextCueObj.subtitle || '') : '';
 
-      // Update Stage Timer View
       document.getElementById('stage-cue-badge').textContent = activeCue ? `CUE ${activeCue.cueNumber}` : 'STANDBY';
       const stageMainTimer = document.getElementById('stage-main-timer');
       stageMainTimer.textContent = formattedCountdown;
@@ -3777,7 +3602,6 @@
       document.getElementById('stage-next-title').textContent = nextCueObj ? nextCueObj.title : 'End of Show';
       document.getElementById('stage-next-subtitle').textContent = nextCueObj ? (nextCueObj.subtitle || '') : '';
 
-      // Stage Message Banner & True Fullscreen Takeover (Synced across Stage Timer, Mini Monitor & Popups)
       const msgBanner = document.getElementById('stage-message-banner');
       const msgText = document.getElementById('stage-message-text');
       const takeoverOverlay = document.getElementById('stage-takeover-overlay');
@@ -3804,19 +3628,14 @@
         const renderedHtml = parseRichStageMessage(rawMsg);
 
         if (appState.stageMessage.fullscreen) {
-          // Hide standard banner, show True Fullscreen Takeover
           msgBanner.classList.add('hidden');
           takeoverOverlay.classList.remove('hidden');
 
-          // Respect active Stage Background (Obsidian, Pure Black, or Chroma Green #00FF00)
           const activeBg = appState.stageBg || '#0b0b0d';
           takeoverOverlay.style.backgroundColor = activeBg;
 
-          if (isChroma) {
-            takeoverFooter.classList.add('hidden');
-          } else {
-            takeoverFooter.classList.remove('hidden');
-          }
+          if (isChroma) takeoverFooter.classList.add('hidden');
+          else takeoverFooter.classList.remove('hidden');
 
           const dynamicFontSize = computeDynamicFontSize(rawMsg, appState.stageMessage.scale, true);
           takeoverText.innerHTML = renderedHtml;
@@ -3824,7 +3643,6 @@
           takeoverText.style.lineHeight = '1.28';
           takeoverText.className = `rich-msg-render w-full max-w-7xl text-white font-bold tracking-tight break-words ${alignClass} ${blinkClass} ${chromaClass}`;
 
-          // Corner Mini Countdown Badge
           if (appState.stageMessage.showMiniTimer !== false) {
             takeoverTimerBox.classList.remove('hidden');
             takeoverSub.textContent = formattedCountdown;
@@ -3836,7 +3654,6 @@
           takeoverShowTitle.textContent = appState.showTitle;
           takeoverClock.textContent = wallHMS;
 
-          // Mini Monitor Fullscreen Preview
           if (miniBanner) miniBanner.classList.add('hidden');
           if (miniTakeover) {
             miniTakeover.classList.remove('hidden');
@@ -3845,7 +3662,6 @@
             miniTakeoverTimer.textContent = formattedCountdown;
           }
         } else {
-          // Standard Multi-Line Banner Mode
           takeoverOverlay.classList.add('hidden');
           msgBanner.classList.remove('hidden');
 
@@ -3854,7 +3670,6 @@
           msgText.style.fontSize = bannerFontSize;
           msgText.className = `rich-msg-render banner-mode font-extrabold tracking-tight leading-snug break-words ${alignClass} ${blinkClass}`;
 
-          // Mini Monitor Banner Preview
           if (miniTakeover) miniTakeover.classList.add('hidden');
           if (miniBanner) {
             miniBanner.classList.remove('hidden');
@@ -3869,7 +3684,6 @@
         if (miniTakeover) miniTakeover.classList.add('hidden');
       }
 
-      // Update Backstage View
       document.getElementById('bs-now-cue-num').textContent = activeCue ? `CUE ${activeCue.cueNumber}` : 'STANDBY';
       document.getElementById('bs-now-title').textContent = activeCue ? activeCue.title : 'Standby';
       document.getElementById('bs-now-subtitle').textContent = activeCue ? (activeCue.subtitle || '') : '';
@@ -3885,7 +3699,6 @@
         bsMsgBox.classList.add('hidden');
       }
 
-      // Update Studio Clock Telemetry
       const clockOnAir = document.getElementById('clock-onair-pill');
       if (appState.playback.status === 'running' || appState.playback.status === 'roll') {
         clockOnAir.textContent = 'ON AIR';
@@ -3902,7 +3715,6 @@
       document.getElementById('clock-cue-end').textContent = activeCue ? secondsToHMS(activeCue.effEndSec) : '--:--:--';
       document.getElementById('clock-next-title').textContent = nextCueObj ? nextCueObj.title : 'End of Show';
 
-      // Update Timeline Playhead
       const playhead = document.getElementById('timeline-playhead');
       if (playhead && cues.length > 0 && activeCue) {
         const startSec = cues[0].effStartSec;
@@ -3912,11 +3724,9 @@
       }
     }
 
-    /**
-     * =========================================================================
-     * 8. EVENT LISTENERS, KEYBOARD SHORTCUTS & INITIALIZATION
-     * =========================================================================
-     */
+    // =====================================================================
+    // EVENT LISTENERS, KEYBOARD SHORTCUTS & INITIALIZATION
+    // =====================================================================
     function escapeHtml(str) {
       return String(str || '')
         .replace(/&/g, '&amp;')
@@ -3931,10 +3741,6 @@
       el.style.height = Math.max(44, el.scrollHeight) + 'px';
     }
 
-    // Transport Button Bindings
-    document.getElementById('btn-play-pause').addEventListener('click', togglePlayPause);
-    document.getElementById('btn-next-cue').addEventListener('click', nextCue);
-    // Transport Button Bindings (with null safety)
     const bindListener = (id, event, handler) => {
       const el = document.getElementById(id);
       if (el) el.addEventListener(event, handler);
@@ -3946,9 +3752,8 @@
     bindListener('btn-roll-mode', 'click', toggleRollMode);
     bindListener('btn-stop-reset', 'click', stopPlayback);
 
-    // Editor Settings Inputs
     bindListener('input-show-start', 'change', (e) => {
-      const val = e.target.value;
+      const val = e.target.value.trim();
       appState.showStartTime = val.length === 5 ? `${val}:00` : val;
       saveAndBroadcast(true);
     });
@@ -3968,7 +3773,6 @@
       saveAndBroadcast(false);
     });
 
-    // Stage Message Controls
     function toggleStageMessageOnAir() {
       const inputVal = (appState.stageMessage.text || '').trim();
       if (!appState.stageMessage.visible) {
@@ -4031,7 +3835,6 @@
       saveAndBroadcast(false);
     });
 
-    // Global Keyboard Shortcuts (Ignored when typing inside inputs/textareas)
     window.addEventListener('keydown', (e) => {
       const tag = document.activeElement?.tagName?.toLowerCase();
       const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
@@ -4081,7 +3884,6 @@
       }
     });
 
-    // Boot Application
     window.addEventListener('DOMContentLoaded', () => {
       initStudioClockDots();
 
@@ -4098,7 +3900,6 @@
       if (forcedPopup) isPopupMode = true;
       if (forcedRoom) remoteRoomParam = forcedRoom;
 
-      // If opened as a clean secondary popup/stage-only output window, hide chrome bar for pure display output
       if (isPopupMode) {
         document.getElementById('top-header').classList.add('hidden');
         const restoreBox = document.getElementById('btn-restore-header');
@@ -4108,7 +3909,6 @@
       switchView(currentView);
       setInterval(updateRealtimeTick, 100);
 
-      // Start Cross-Laptop Sync (Receiver if ?room=XXX or data-force-room is present, otherwise Host)
       if (remoteRoomParam) {
         connectAsRemoteReceiver(remoteRoomParam, currentView);
       } else if (!forcedPopup) {
@@ -4116,7 +3916,6 @@
       }
     });
 
-    // Direct cross-window postMessage sync (ensures sync even in Google Sites / sandboxed iframes)
     window.addEventListener('message', (event) => {
       if (event.data && event.data.type === 'CUEFLOW_DIRECT_STATE' && event.data.state) {
         appState = event.data.state;
