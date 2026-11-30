@@ -50,7 +50,7 @@
     body {
       background-color: #101012;
       color: #f4f4f6;
-      font-family: 'Plus Jakarta Sans', 'Poppins', 'Montserrat', sans-serif;
+      font-family: var(--cueflow-font-family, 'Plus Jakarta Sans'), 'Poppins', 'Montserrat', sans-serif;
       overflow-x: hidden;
       user-select: none;
     }
@@ -61,6 +61,13 @@
     .tabular-nums {
       font-variant-numeric: tabular-nums;
     }
+
+    /* Strict 16:9 Aspect Ratio Stage Monitor Frame */
+    .monitor-16-9 {
+      aspect-ratio: 16 / 9;
+      width: 100%;
+    }
+
     /* Custom Broadcast Scrollbars */
     ::-webkit-scrollbar {
       width: 6px;
@@ -198,18 +205,18 @@
       <div class="flex items-center gap-2 bg-[#1e1e22] border border-[#2a2a30] px-2.5 py-1.5 rounded-lg">
         <span id="master-status-dot" class="w-2.5 h-2.5 rounded-full bg-zinc-500"></span>
         <span class="font-moderniz text-xs font-extrabold tracking-wider text-white">CUEFLOW</span>
-        <span id="header-show-title" class="text-xs font-semibold text-zinc-400 border-l border-[#2a2a30] pl-2 truncate max-w-[140px] sm:max-w-[200px]">Global Tech Summit 2026</span>
+        <span id="header-show-title" class="text-xs font-semibold text-zinc-400 border-l border-[#2a2a30] pl-2 truncate max-w-[130px] sm:max-w-[180px]">Global Tech Summit 2026</span>
       </div>
 
       <!-- View Switcher Tabs -->
       <nav class="flex items-center bg-[#101012] border border-[#2a2a30] rounded-lg p-0.5 overflow-x-auto max-w-[92vw] sm:max-w-none">
-        <button data-view="editor" class="nav-tab px-2.5 py-1 rounded-md text-xs font-semibold bg-[#1e1e22] text-white border border-[#2a2a30] transition">Editor</button>
-        <button data-view="operator" class="nav-tab px-2.5 py-1 rounded-md text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition">Operator</button>
-        <button data-view="cuesheet" class="nav-tab px-2.5 py-1 rounded-md text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition">Cuesheet</button>
-        <button data-view="stage" class="nav-tab px-2.5 py-1 rounded-md text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition">Stage Timer</button>
-        <button data-view="backstage" class="nav-tab px-2.5 py-1 rounded-md text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition">Backstage</button>
-        <button data-view="clock" class="nav-tab px-2.5 py-1 rounded-md text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition">Studio Clock</button>
-        <button data-view="timeline" class="nav-tab px-2.5 py-1 rounded-md text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition">Timeline</button>
+        <button data-view="editor" class="nav-tab px-2.5 py-1 rounded-md text-xs font-semibold bg-[#1e1e22] text-white border border-[#2a2a30] transition" data-i18n="nav_editor">Editor</button>
+        <button data-view="operator" class="nav-tab px-2.5 py-1 rounded-md text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition" data-i18n="nav_operator">Operator</button>
+        <button data-view="cuesheet" class="nav-tab px-2.5 py-1 rounded-md text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition" data-i18n="nav_cuesheet">Cuesheet</button>
+        <button data-view="stage" class="nav-tab px-2.5 py-1 rounded-md text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition" data-i18n="nav_stage">Stage Timer</button>
+        <button data-view="backstage" class="nav-tab px-2.5 py-1 rounded-md text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition" data-i18n="nav_backstage">Backstage</button>
+        <button data-view="clock" class="nav-tab px-2.5 py-1 rounded-md text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition" data-i18n="nav_clock">Studio Clock</button>
+        <button data-view="timeline" class="nav-tab px-2.5 py-1 rounded-md text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition" data-i18n="nav_timeline">Timeline</button>
       </nav>
     </div>
 
@@ -245,15 +252,28 @@
       <!-- Global Delay Offset Controls & Re-Anchor to Start Time -->
       <div class="hidden xl:flex items-center gap-1 bg-[#101012] border border-[#2a2a30] px-2 py-1 rounded-lg">
         <span class="text-[10px] font-mono text-zinc-500">DELAY</span>
-        <button id="btn-auto-delay" onclick="toggleAutoDelay()" title="Auto-Sync Delay berdasarkan jam aktual saat cue dimulai" class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono text-[10px] font-bold transition">AUTO</button>
+        <button id="btn-auto-delay" onclick="toggleAutoDelay()" title="Auto-Sync Delay based on wall clock when cue starts" class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono text-[10px] font-bold transition">AUTO</button>
         <button onclick="adjustDelay(-60)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">-1m</button>
         <button onclick="adjustDelay(60)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">+1m</button>
         <button onclick="adjustDelay(300)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">+5m</button>
         <button onclick="resetToStartTimeAnchor()" title="Reset Delay Offset & Recalculate Rundown from Start Time" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-emerald-500/20 text-emerald-300 font-mono text-[11px] font-bold">0 / ANCHOR</button>
       </div>
 
+      <!-- Language Selector (ID / EN) & Font Family Selector -->
+      <div class="flex items-center gap-1 bg-[#101012] border border-[#2a2a30] px-1.5 py-1 rounded-lg">
+        <button type="button" id="btn-lang-en" onclick="setLanguage('en')" class="px-1.5 py-0.5 rounded font-mono text-[10px] font-extrabold bg-emerald-600 text-white transition">EN</button>
+        <button type="button" id="btn-lang-id" onclick="setLanguage('id')" class="px-1.5 py-0.5 rounded font-mono text-[10px] font-extrabold text-zinc-400 hover:text-white transition">ID</button>
+        <select id="select-font-family" onchange="setFontFamily(this.value)" title="Typography Font Family"
+          class="bg-[#161618] border border-[#2a2a30] rounded px-1.5 py-0.5 text-[10px] font-mono text-zinc-200 focus:outline-none">
+          <option value="Plus Jakarta Sans">Jakarta Sans</option>
+          <option value="Poppins">Poppins</option>
+          <option value="Montserrat">Montserrat</option>
+          <option value="Moderniz">Moderniz</option>
+        </select>
+      </div>
+
       <!-- Telemetry & Output Launchers -->
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1.5">
         <div class="hidden sm:flex items-center gap-2 bg-[#101012] border border-[#2a2a30] px-2.5 py-1.5 rounded-lg">
           <span id="header-offset-badge" class="font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 tabular-nums">ON TIME 00:00</span>
           <span class="text-[11px] font-mono text-zinc-500">RUN <strong id="header-total-runtime" class="text-zinc-300 tabular-nums">01:17:00</strong></span>
@@ -265,22 +285,22 @@
           <span id="remote-sync-badge-label">Share Link</span>
         </button>
 
-        <button type="button" onclick="openCleanStagePage()" title="Buka Laman Khusus Stage Timer Murni (Tanpa Navigasi)" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center gap-1.5 transition">
+        <button type="button" onclick="openCleanStagePage()" title="Open Dedicated Clean Stage Timer Page" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center gap-1.5 transition">
           <i data-lucide="monitor" class="w-3.5 h-3.5"></i>
-          <span class="hidden sm:inline">Stage Page</span>
+          <span class="hidden sm:inline" data-i18n="btn_stage_page">Stage Page</span>
         </button>
 
         <button id="btn-popup-window" title="Open Synced Output Popup Window" class="px-2.5 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-200 text-xs font-semibold flex items-center gap-1.5 transition">
           <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-          <span class="hidden sm:inline">Popup</span>
+          <span class="hidden sm:inline" data-i18n="btn_popup">Popup</span>
         </button>
 
-        <button id="btn-master-fullscreen" type="button" onclick="toggleFullScreen(event)" title="Fullscreen Layar Penuh" class="px-2.5 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-200 text-xs font-semibold flex items-center gap-1.5 transition">
+        <button id="btn-master-fullscreen" type="button" onclick="toggleFullScreen(event)" title="Fullscreen" class="px-2.5 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-200 text-xs font-semibold flex items-center gap-1.5 transition">
           <i id="icon-master-fullscreen" data-lucide="maximize" class="w-3.5 h-3.5"></i>
-          <span id="label-master-fullscreen" class="hidden md:inline">Fullscreen</span>
+          <span id="label-master-fullscreen" class="hidden md:inline" data-i18n="btn_fullscreen">Fullscreen</span>
         </button>
 
-        <button type="button" onclick="toggleTopHeaderVisibility()" title="Sembunyikan Navigasi Atas (Tekan H)" class="p-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-400 hover:text-white transition">
+        <button type="button" onclick="toggleTopHeaderVisibility()" title="Toggle Top Bar (Press H)" class="p-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-400 hover:text-white transition">
           <i data-lucide="panel-top-close" class="w-3.5 h-3.5"></i>
         </button>
       </div>
@@ -289,12 +309,12 @@
 
   <!-- Floating Restore Button when Top Navigation is Hidden or in Kiosk Fullscreen -->
   <div id="btn-restore-header" class="hidden fixed top-2.5 right-2.5 z-[9500] flex items-center gap-1.5 opacity-25 hover:opacity-100 transition-opacity duration-200">
-    <button type="button" onclick="toggleFullScreen(event)" title="Keluar dari Fullscreen"
+    <button type="button" onclick="toggleFullScreen(event)" title="Exit Fullscreen"
       class="px-2.5 py-1 rounded-lg bg-[#161618]/90 hover:bg-[#1e1e22] border border-[#2a2a30] text-[10px] font-mono text-zinc-300 hover:text-white backdrop-blur-sm flex items-center gap-1">
       <i data-lucide="minimize" class="w-3 h-3"></i>
       <span>EXIT FULL</span>
     </button>
-    <button type="button" onclick="toggleTopHeaderVisibility()" title="Tampilkan Navigasi Atas (Tekan H)"
+    <button type="button" onclick="toggleTopHeaderVisibility()" title="Show Navigation (Press H)"
       class="px-2.5 py-1 rounded-lg bg-[#161618]/90 hover:bg-[#1e1e22] border border-[#2a2a30] text-[10px] font-mono text-zinc-300 hover:text-white backdrop-blur-sm">
       SHOW NAV
     </button>
@@ -317,9 +337,9 @@
             <input id="input-show-title" type="text" value="Global Tech Summit 2026" class="bg-[#101012] border border-[#2a2a30] rounded-lg px-2.5 py-1 text-xs font-bold text-white w-48 focus:outline-none focus:border-emerald-500" style="user-select: text;" />
             <div class="flex items-center gap-1.5 bg-[#101012] border border-[#2a2a30] rounded-lg px-2 py-1">
               <span class="text-[10px] font-mono text-zinc-500">START</span>
-              <input id="input-show-start" type="text" value="09:00:00" title="Mengubah Start Time akan me-reset offset delay dan menyusun ulang seluruh jadwal rundown otomatis" class="bg-transparent font-mono text-xs font-bold text-emerald-400 w-16 focus:outline-none tabular-nums" style="user-select: text;" />
+              <input id="input-show-start" type="text" value="09:00:00" title="Changing Start Time resets delay offset to 00:00 and recalculates the entire rundown" class="bg-transparent font-mono text-xs font-bold text-emerald-400 w-16 focus:outline-none tabular-nums" style="user-select: text;" />
             </div>
-            <button type="button" onclick="resetToStartTimeAnchor()" title="Reset Offset Delay & Recalculate Rundown dari Start Time" class="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-mono text-[10px] font-bold transition">
+            <button type="button" onclick="resetToStartTimeAnchor()" title="Reset Delay Offset & Recalculate Rundown from Start Time" class="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-mono text-[10px] font-bold transition">
               ANCHORED TO START
             </button>
             <button onclick="addRundownItem('cue')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 transition">
@@ -406,7 +426,7 @@
           <div class="flex items-center justify-between">
             <span class="text-xs font-extrabold text-white flex items-center gap-1.5">
               <i data-lucide="megaphone" class="w-3.5 h-3.5 text-amber-400"></i>
-              <span>Stage Message & Sponsors</span>
+              <span data-i18n="msg_sponsors_title">Stage Message & Sponsors</span>
             </span>
             <div class="flex items-center gap-1.5">
               <button id="btn-toggle-message" class="px-3 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-xs font-bold text-zinc-200 transition">ON AIR</button>
@@ -481,14 +501,97 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- 2. OPERATOR VIEW                                                    -->
+    <!-- 2. OPERATOR VIEW (Strict 16:9 Live Stage Monitor + Right Editor)    -->
     <!-- =================================================================== -->
     <section id="view-operator" class="view-section hidden flex-1 flex-col lg:flex-row overflow-hidden p-3 sm:p-4 gap-4">
-      <!-- Left: Now & Next Console -->
-      <div class="w-full lg:w-[460px] xl:w-[520px] flex flex-col gap-3 shrink-0 overflow-y-auto">
+      <!-- Left Column: Strict 16:9 Live Stage Monitor, NOW Card & NEXT Card -->
+      <div class="w-full lg:w-[460px] xl:w-[520px] flex flex-col gap-3 shrink-0 overflow-y-auto pr-0.5">
         <div id="op-delay-banner" class="hidden px-3 py-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-xs font-extrabold text-center">RUNNING +00:00 DELAY</div>
 
-        <!-- NOW Card -->
+        <!-- STRICT 16:9 EMBEDDED LIVE STAGE TIMER MONITOR PANEL -->
+        <div id="op-live-stage-monitor" class="monitor-16-9 bg-[#0b0b0d] border-2 border-emerald-500/35 rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between shadow-xl relative overflow-hidden transition-colors duration-200 shrink-0">
+          <!-- Monitor Top Bar -->
+          <div class="flex items-center justify-between gap-1.5 z-10 shrink-0">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-mono text-[9px] font-extrabold uppercase tracking-wider shrink-0">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>16:9 STAGE</span>
+              </span>
+              <span id="op-stage-mon-cue-badge" class="px-1.5 py-0.5 rounded bg-[#1e1e22] border border-[#2a2a30] font-mono text-[9px] font-bold text-zinc-200 truncate">CUE 2</span>
+              <span id="op-stage-mon-state-badge" class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-mono text-[8px] font-extrabold uppercase shrink-0">NORMAL</span>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <span id="op-stage-mon-wall-clock" class="font-mono text-[10px] font-extrabold text-zinc-300 tabular-nums mr-0.5">09:00:00</span>
+              <button type="button" onclick="openCleanStagePage()" title="Open Clean Stage Timer Page"
+                class="px-1.5 py-0.5 rounded bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 font-mono text-[9px] font-bold flex items-center gap-1 transition cursor-pointer">
+                <i data-lucide="external-link" class="w-2.5 h-2.5"></i>
+                <span>POP-OUT</span>
+              </button>
+              <button type="button" onclick="toggleFullScreen(event)" title="Toggle Fullscreen"
+                class="p-1 rounded bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-300 hover:text-white transition cursor-pointer">
+                <i data-lucide="maximize-2" class="w-2.5 h-2.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Monitor Center 16:9 Countdown & Active Cue -->
+          <div class="flex-1 flex flex-col items-center justify-center min-h-0 px-1 z-10">
+            <div class="w-full flex items-center justify-between gap-2 text-[10px] mb-0.5">
+              <span id="op-stage-mon-title" class="font-extrabold text-white truncate">Opening Title Sequence</span>
+              <span id="op-stage-mon-target-end" class="font-mono text-[9px] text-zinc-400 tabular-nums shrink-0">END 09:18:00</span>
+            </div>
+
+            <div class="flex items-center justify-center gap-2 w-full my-auto">
+              <button type="button" onclick="adjustActiveCueTime(-60)" class="px-2 py-0.5 rounded bg-[#1e1e22]/90 hover:bg-amber-500/20 border border-[#2a2a30] text-amber-300 font-mono text-[10px] font-bold transition">-1m</button>
+              <div id="op-stage-mon-countdown" class="font-mono text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tighter text-emerald-400 leading-none select-none">03:00</div>
+              <button type="button" onclick="adjustActiveCueTime(60)" class="px-2 py-0.5 rounded bg-[#1e1e22]/90 hover:bg-emerald-500/20 border border-[#2a2a30] text-emerald-300 font-mono text-[10px] font-bold transition">+1m</button>
+            </div>
+
+            <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-1">
+              <div id="op-stage-mon-progress" class="h-full bg-emerald-500 transition-all duration-200" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Active Stage Message Strip Inside 16:9 Monitor -->
+          <div id="op-stage-mon-msg-banner" class="hidden bg-amber-500 text-black rounded-lg px-2.5 py-1 shadow-md z-10 shrink-0">
+            <div class="flex items-center justify-between text-[8px] font-mono font-black uppercase tracking-wider opacity-85">
+              <span>STAGE MSG LIVE</span>
+              <button type="button" onclick="clearStageMessage()" class="underline hover:opacity-100 cursor-pointer">CLEAR</button>
+            </div>
+            <div id="op-stage-mon-msg-text" class="rich-msg-render banner-mode text-[10px] font-extrabold leading-tight truncate"></div>
+          </div>
+
+          <!-- Monitor Bottom Next-Cue Strip -->
+          <div class="flex items-center justify-between gap-2 pt-1 border-t border-white/10 text-[10px] z-10 shrink-0">
+            <div class="min-w-0 truncate">
+              <span class="font-mono text-[9px] font-bold text-sky-400 uppercase mr-1">NEXT:</span>
+              <span id="op-stage-mon-next-title" class="font-semibold text-zinc-200">Opening Keynote</span>
+            </div>
+            <span id="op-stage-mon-next-start" class="font-mono text-[9px] text-zinc-400 tabular-nums shrink-0">09:18:00</span>
+          </div>
+
+          <!-- Fullscreen Takeover Alert Overlay Inside 16:9 Stage Monitor -->
+          <div id="op-stage-mon-takeover" class="hidden absolute inset-0 bg-[#0b0b0d]/95 border-2 border-amber-400 rounded-2xl p-2.5 flex flex-col justify-between z-20">
+            <div class="flex items-center justify-between gap-1.5 shrink-0">
+              <span class="px-1.5 py-0.5 rounded bg-amber-500 text-black font-mono text-[8px] font-black uppercase">TAKEOVER LIVE</span>
+              <div class="flex items-center gap-1.5">
+                <span id="op-stage-mon-takeover-timer" class="font-mono text-xs font-extrabold text-amber-300 tabular-nums">03:00</span>
+                <button type="button" onclick="exitTakeoverOnly()" class="px-1.5 py-0.5 rounded bg-white/15 hover:bg-white/25 text-white font-mono text-[8px] font-bold cursor-pointer">EXIT FS</button>
+                <button type="button" onclick="clearStageMessage()" class="px-1.5 py-0.5 rounded bg-red-600/80 hover:bg-red-500 text-white font-mono text-[8px] font-bold cursor-pointer">HIDE</button>
+              </div>
+            </div>
+            <div class="flex-1 flex items-center justify-center overflow-y-auto my-0.5 px-1 min-h-0">
+              <div id="op-stage-mon-takeover-text" class="rich-msg-render text-white font-bold text-xs sm:text-sm leading-tight break-words w-full"></div>
+            </div>
+            <div class="flex items-center justify-between text-[8px] font-mono text-zinc-400 border-t border-white/10 pt-0.5 shrink-0">
+              <span>16:9 STAGE MIRROR</span>
+              <span id="op-stage-mon-takeover-clock" class="tabular-nums text-zinc-200">09:00:00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- NOW Card (Operator Control & Department Notes) -->
         <div class="bg-[#161618] border border-[#2a2a30] rounded-2xl p-4 flex flex-col gap-3">
           <div class="flex items-center justify-between">
             <span id="op-now-status-pill" class="px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-400 font-mono text-xs font-extrabold">STOPPED • CUE 2</span>
@@ -502,7 +605,7 @@
 
           <div class="flex items-center justify-between bg-[#101012] border border-[#2a2a30] rounded-xl px-3 py-2">
             <button onclick="adjustActiveCueTime(-60)" class="px-3 py-2 rounded-lg bg-[#1e1e22] hover:bg-amber-500/20 text-amber-300 font-mono text-sm font-bold">-1m</button>
-            <div id="op-countdown" class="font-mono text-6xl xl:text-7xl font-extrabold tabular-nums tracking-tighter text-emerald-400">03:00</div>
+            <div id="op-countdown" class="font-mono text-4xl xl:text-5xl font-extrabold tabular-nums tracking-tighter text-emerald-400">03:00</div>
             <button onclick="adjustActiveCueTime(60)" class="px-3 py-2 rounded-lg bg-[#1e1e22] hover:bg-emerald-500/20 text-emerald-300 font-mono text-sm font-bold">+1m</button>
           </div>
 
@@ -517,13 +620,13 @@
 
           <!-- Big Touch Transport Triggers -->
           <div class="grid grid-cols-3 gap-2 pt-1">
-            <button onclick="togglePlayPause()" class="py-3 rounded-xl bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-white font-extrabold text-xs transition">
+            <button onclick="togglePlayPause()" class="py-2.5 rounded-xl bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-white font-extrabold text-xs transition">
               <span id="op-pause-label">START</span>
             </button>
-            <button onclick="adjustDelay(60)" class="py-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-extrabold text-xs transition">
+            <button onclick="adjustDelay(60)" class="py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-extrabold text-xs transition">
               +1m DELAY
             </button>
-            <button onclick="nextCue()" class="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition">
+            <button onclick="nextCue()" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition">
               GO NEXT →
             </button>
           </div>
@@ -535,42 +638,106 @@
         <!-- NEXT Card -->
         <div class="bg-[#141417] border border-[#2a2a30] rounded-2xl p-3.5">
           <div class="flex items-center justify-between text-[11px] font-mono text-zinc-400 mb-1">
-            <span class="font-bold text-sky-400">UP NEXT</span>
+            <span class="font-bold text-sky-400" data-i18n="label_up_next">UP NEXT</span>
             <span id="op-next-start" class="tabular-nums">Starts 09:18:00</span>
           </div>
           <div id="op-next-title" class="text-sm font-bold text-white truncate">Opening Keynote</div>
           <div id="op-next-subtitle" class="text-xs text-zinc-400 whitespace-pre-line leading-relaxed mt-0.5 max-h-24 overflow-y-auto">Elena Vance</div>
         </div>
-
-        <!-- Quick Stage Message in Operator Console -->
-        <div class="bg-[#161618] border border-[#2a2a30] rounded-2xl p-3.5 flex flex-col gap-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-extrabold text-white">Quick Stage Message</span>
-            <div class="flex items-center gap-1.5">
-              <label class="flex items-center gap-1 text-[11px] text-amber-300 cursor-pointer">
-                <input id="op-msg-fullscreen-toggle" type="checkbox" class="rounded accent-amber-500" />
-                <span>Fullscreen</span>
-              </label>
-              <button id="op-btn-toggle-message" class="px-3 py-1 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] text-zinc-200 text-xs font-bold border border-[#2a2a30] transition">ON AIR</button>
-            </div>
-          </div>
-          <textarea id="op-stage-message-input" rows="2" placeholder="Live stage manager message..."
-            class="w-full bg-[#101012] border border-[#2a2a30] rounded-lg p-2 text-xs text-white focus:outline-none focus:border-amber-500" style="user-select: text;"></textarea>
-          <div id="op-quick-templates-list" class="flex flex-wrap gap-1.5"></div>
-        </div>
       </div>
 
-      <!-- Right: Live Cue Stack -->
-      <div class="flex-1 bg-[#141417] border border-[#2a2a30] rounded-2xl p-3.5 flex flex-col overflow-hidden">
+      <!-- Center Column: Live Cue Stack -->
+      <div class="flex-1 bg-[#141417] border border-[#2a2a30] rounded-2xl p-3.5 flex flex-col overflow-hidden min-w-0">
         <div class="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[#2a2a30]">
-          <span class="text-xs font-mono font-extrabold uppercase tracking-wider text-zinc-300">Live Show Stack</span>
+          <span class="text-xs font-mono font-extrabold uppercase tracking-wider text-zinc-300" data-i18n="live_show_stack">Live Show Stack</span>
           <label class="flex items-center gap-1.5 text-xs text-zinc-400 cursor-pointer">
             <input id="op-autofollow-toggle" type="checkbox" checked class="rounded accent-emerald-500" />
-            <span>Auto-Follow Cue</span>
+            <span data-i18n="autofollow_cue">Auto-Follow Cue</span>
           </label>
         </div>
         <div id="operator-cue-list" class="flex-1 overflow-y-auto flex flex-col gap-2 pr-1"></div>
       </div>
+
+      <!-- Right Column: Message & Sponsor Editor (Moved to Right in Operator View) -->
+      <aside class="w-full lg:w-[340px] xl:w-[370px] flex flex-col gap-3 shrink-0 overflow-y-auto pl-0.5">
+        <!-- Stage Message Editor Card -->
+        <div class="bg-[#161618] border border-[#2a2a30] rounded-2xl p-3.5 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-white flex items-center gap-1.5">
+              <i data-lucide="message-square-plus" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span data-i18n="op_msg_editor_title">Stage Message Editor</span>
+            </span>
+            <div class="flex items-center gap-1.5">
+              <button id="op-btn-toggle-message" class="px-2.5 py-1 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] text-zinc-200 text-xs font-bold border border-[#2a2a30] transition">ON AIR</button>
+              <button type="button" onclick="clearStageMessage()" title="Clear Stage Message" class="p-1 rounded-lg bg-[#1e1e22] hover:bg-red-500/20 text-zinc-400 hover:text-red-300 border border-[#2a2a30] transition">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 text-[11px] text-zinc-300 bg-[#101012] border border-[#2a2a30] rounded-lg px-2.5 py-1.5">
+            <label class="flex items-center gap-1.5 text-amber-300 font-semibold cursor-pointer">
+              <input id="op-msg-fullscreen-toggle" type="checkbox" class="rounded accent-amber-500" />
+              <span data-i18n="takeover_toggle">Fullscreen Takeover</span>
+            </label>
+            <label class="flex items-center gap-1.5 text-zinc-300 cursor-pointer">
+              <input id="op-msg-blink-toggle" type="checkbox" class="rounded accent-amber-500" />
+              <span>Blink</span>
+            </label>
+          </div>
+
+          <textarea id="op-stage-message-input" rows="3" placeholder="Live stage manager message..."
+            class="w-full bg-[#101012] border border-[#2a2a30] rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-amber-500 resize-y leading-relaxed" style="user-select: text;"></textarea>
+
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="sendOperatorMessageNow()" class="flex-1 py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-extrabold text-xs transition" data-i18n="btn_send_live">SEND LIVE</button>
+            <button type="button" onclick="clearStageMessage()" class="py-1.5 px-3 rounded-lg bg-[#1e1e22] hover:bg-red-500/20 border border-[#2a2a30] text-zinc-300 hover:text-red-300 font-semibold text-xs transition" data-i18n="btn_clear">Clear</button>
+          </div>
+
+          <div class="pt-1 border-t border-[#2a2a30]">
+            <div class="text-[10px] font-mono uppercase tracking-wider text-zinc-400 mb-1.5" data-i18n="label_quick_presets">Quick Presets</div>
+            <div id="op-quick-templates-list" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Sponsor Banner & Logo Editor Card -->
+        <div class="bg-[#161618] border border-[#2a2a30] rounded-2xl p-3.5 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-white flex items-center gap-1.5">
+              <i data-lucide="award" class="w-3.5 h-3.5 text-sky-400"></i>
+              <span data-i18n="sponsor_editor_title">Sponsor Banner & Logo Editor</span>
+            </span>
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold cursor-pointer">
+              <input id="op-sponsor-visible-toggle" type="checkbox" onchange="toggleSponsorBannerVisible(this.checked)" class="rounded accent-sky-500" />
+              <span id="op-sponsor-status-label" class="text-zinc-400">OFF</span>
+            </label>
+          </div>
+
+          <div>
+            <label class="block text-[10px] font-mono text-zinc-400 mb-1" data-i18n="sponsor_banner_label">SPONSOR BANNER / LINEUP</label>
+            <textarea id="op-sponsor-banner-input" rows="2" placeholder="Official Sponsors & Partners..."
+              oninput="updateSponsorBannerText(this.value)"
+              class="w-full bg-[#101012] border border-[#2a2a30] rounded-lg p-2 text-xs text-white focus:outline-none focus:border-sky-500 resize-y" style="user-select: text;"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-[10px] font-mono text-zinc-400 mb-1" data-i18n="sponsor_logos_label">SPONSOR LOGOS (1 PER LINE: NAME | URL)</label>
+            <textarea id="op-sponsor-logos-input" rows="3" placeholder="QuantumCloud | https://placehold.co/160x48/18181b/38bdf8?text=QuantumCloud"
+              oninput="updateSponsorLogosText(this.value)"
+              class="w-full bg-[#101012] border border-[#2a2a30] rounded-lg p-2 font-mono text-[11px] text-zinc-200 focus:outline-none focus:border-sky-500 resize-y" style="user-select: text;"></textarea>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <button type="button" onclick="applySponsorToStageNow()" class="flex-1 py-1.5 px-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs transition" data-i18n="btn_sponsor_on_air">Sponsor ON AIR</button>
+            <button type="button" onclick="clearSponsorBanner()" class="py-1.5 px-2.5 rounded-lg bg-[#1e1e22] hover:bg-red-500/20 border border-[#2a2a30] text-zinc-300 hover:text-red-300 font-semibold text-xs transition" data-i18n="btn_clear">Clear</button>
+          </div>
+
+          <div class="pt-1 border-t border-[#2a2a30]">
+            <div class="text-[10px] font-mono uppercase tracking-wider text-zinc-400 mb-1.5" data-i18n="sponsor_presets_label">Sponsor Presets</div>
+            <div id="op-sponsor-presets-list" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+      </aside>
     </section>
 
     <!-- =================================================================== -->
@@ -624,12 +791,12 @@
         </div>
 
         <div class="flex items-center gap-3">
-          <!-- Background Swatches (Obsidian / Pure Black / Alpha Transparent) & Fullscreen -->
+          <!-- Background Swatches (Obsidian / Pure Black / Alpha Transparent NDI) & Fullscreen -->
           <div class="flex items-center gap-2 bg-black/60 border border-white/15 px-3 py-1.5 rounded-xl backdrop-blur-sm">
             <button type="button" onclick="setStageBg('#0b0b0d')" title="Obsidian" class="w-4 h-4 rounded-full bg-[#0b0b0d] border border-white/40 hover:scale-110 transition cursor-pointer"></button>
             <button type="button" onclick="setStageBg('#000000')" title="Pure Black (#000000)" class="w-4 h-4 rounded-full bg-black border border-white/40 hover:scale-110 transition cursor-pointer"></button>
-            <button type="button" onclick="setStageBg('transparent')" title="Alpha Transparent (OBS / vMix)" class="w-4 h-4 rounded-full border border-white/40 hover:scale-110 transition cursor-pointer" style="background-image: linear-gradient(45deg, #71717a 25%, transparent 25%), linear-gradient(-45deg, #71717a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #71717a 75%), linear-gradient(-45deg, transparent 75%, #71717a 75%); background-size: 8px 8px; background-position: 0 0, 0 4px, 4px -4px, -4px 0; background-color: #18181b;"></button>
-            <button id="btn-stage-fullscreen" type="button" onclick="toggleFullScreen(event)" title="Toggle Fullscreen Layar Penuh"
+            <button type="button" onclick="setStageBg('transparent')" title="Alpha Transparent (OBS / vMix / NDI)" class="w-4 h-4 rounded-full border border-white/40 hover:scale-110 transition cursor-pointer" style="background-image: linear-gradient(45deg, #71717a 25%, transparent 25%), linear-gradient(-45deg, #71717a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #71717a 75%), linear-gradient(-45deg, transparent 75%, #71717a 75%); background-size: 8px 8px; background-position: 0 0, 0 4px, 4px -4px, -4px 0; background-color: #18181b;"></button>
+            <button id="btn-stage-fullscreen" type="button" onclick="toggleFullScreen(event)" title="Toggle Fullscreen"
               class="ml-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 active:scale-95 text-white text-xs font-mono font-bold flex items-center gap-1.5 transition cursor-pointer select-none">
               <i id="icon-stage-fullscreen" data-lucide="maximize" class="w-3.5 h-3.5 pointer-events-none"></i>
               <span id="label-stage-fullscreen" class="pointer-events-none">FULLSCREEN</span>
@@ -648,20 +815,26 @@
       </div>
 
       <!-- Stage Message Banner (Standard Mode) -->
-      <div id="stage-message-banner" class="hidden my-3 mx-auto w-full max-w-6xl bg-amber-500 text-black rounded-2xl px-6 py-4 shadow-2xl z-20">
+      <div id="stage-message-banner" class="hidden my-2 mx-auto w-full max-w-6xl bg-amber-500 text-black rounded-2xl px-6 py-4 shadow-2xl z-20">
         <div id="stage-message-text"></div>
+      </div>
+
+      <!-- Sponsor Banner & Logos Strip on Stage Output -->
+      <div id="stage-sponsor-strip" class="hidden my-2 mx-auto w-full max-w-6xl bg-black/75 border border-white/15 rounded-2xl px-5 py-3 backdrop-blur-md z-20">
+        <div id="stage-sponsor-text" class="text-xs sm:text-sm font-bold text-sky-300 text-center tracking-wide mb-2"></div>
+        <div id="stage-sponsor-logos" class="flex flex-wrap items-center justify-center gap-4"></div>
       </div>
 
       <!-- Bottom Now & Next Strip -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-white/10 z-10">
         <div class="min-w-0">
-          <div class="text-xs font-mono uppercase tracking-wider text-emerald-400 font-bold">NOW ON STAGE</div>
+          <div class="text-xs font-mono uppercase tracking-wider text-emerald-400 font-bold" data-i18n="stage_now_on">NOW ON STAGE</div>
           <div id="stage-now-title" class="text-xl sm:text-3xl font-extrabold text-white truncate mt-0.5">Opening Title Sequence</div>
           <div id="stage-now-subtitle" class="text-sm sm:text-base text-zinc-300 whitespace-pre-line leading-snug max-h-24 overflow-y-auto mt-0.5">Broadcast Opener</div>
         </div>
         <div class="min-w-0 md:text-right">
           <div class="text-xs font-mono uppercase tracking-wider text-sky-400 font-bold">
-            NEXT <span id="stage-next-time" class="text-zinc-400 ml-1 tabular-nums">09:18:00</span>
+            <span data-i18n="label_up_next">NEXT</span> <span id="stage-next-time" class="text-zinc-400 ml-1 tabular-nums">09:18:00</span>
           </div>
           <div id="stage-next-title" class="text-xl sm:text-3xl font-bold text-zinc-200 truncate mt-0.5">Opening Keynote</div>
           <div id="stage-next-subtitle" class="text-sm sm:text-base text-zinc-400 whitespace-pre-line leading-snug max-h-24 overflow-y-auto mt-0.5">Elena Vance</div>
@@ -879,12 +1052,12 @@
         <!-- Permanent Room ID Badge -->
         <div class="bg-[#101012] border border-[#2a2a30] rounded-xl p-3 flex items-center justify-between gap-2">
           <div>
-            <div class="text-[10px] font-mono text-zinc-400">PERMANENT ROOM ID (TETAP SAAT REFRESH)</div>
+            <div class="text-[10px] font-mono text-zinc-400">PERMANENT ROOM ID</div>
             <div class="flex items-center gap-2 mt-0.5">
               <span id="remote-room-code" class="font-mono text-xl font-extrabold text-emerald-400 tracking-wider">CF-1000</span>
-              <button type="button" onclick="editPermanentRoomCode()" title="Ubah / Custom Room ID" class="px-2 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-[10px] font-mono text-zinc-300">Edit ID</button>
+              <button type="button" onclick="editPermanentRoomCode()" class="px-2 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-[10px] font-mono text-zinc-300">Edit ID</button>
             </div>
-            <div id="remote-host-status-text" class="text-[11px] text-zinc-400 mt-0.5">Host Online • Siap menerima koneksi</div>
+            <div id="remote-host-status-text" class="text-[11px] text-zinc-400 mt-0.5">Host Online • Ready for sync</div>
           </div>
           <div class="text-right">
             <div class="text-[10px] font-mono text-zinc-500">CONNECTED</div>
@@ -894,13 +1067,13 @@
 
         <!-- Custom ID Input (Hidden by default) -->
         <div id="custom-room-id-box" class="hidden flex items-center gap-1.5 bg-[#101012] border border-emerald-500/40 rounded-xl p-2">
-          <input id="custom-room-id-input" type="text" placeholder="Contoh: CF-STUDIO1 atau 8899" class="flex-1 bg-transparent px-2 py-1 font-mono text-xs text-white uppercase focus:outline-none" style="user-select: text;" />
-          <button type="button" onclick="saveCustomRoomCode()" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Simpan ID</button>
+          <input id="custom-room-id-input" type="text" placeholder="e.g. CF-STUDIO1 or 8899" class="flex-1 bg-transparent px-2 py-1 font-mono text-xs text-white uppercase focus:outline-none" style="user-select: text;" />
+          <button type="button" onclick="saveCustomRoomCode()" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Save ID</button>
         </div>
 
         <!-- Step 1: Select Output View -->
         <div>
-          <label class="block text-[10px] font-mono text-zinc-400 mb-1.5">1. PILIH TAMPILAN OUTPUT</label>
+          <label class="block text-[10px] font-mono text-zinc-400 mb-1.5">1. SELECT OUTPUT DISPLAY</label>
           <div class="grid grid-cols-4 gap-1.5">
             <button type="button" data-rview="stage" onclick="selectRemoteOutputView('stage')" class="rview-btn py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold border border-emerald-400">Stage Timer</button>
             <button type="button" data-rview="backstage" onclick="selectRemoteOutputView('backstage')" class="rview-btn py-1.5 rounded-lg bg-[#1e1e22] text-zinc-300 text-xs font-semibold border border-[#2a2a30]">Backstage</button>
@@ -912,16 +1085,16 @@
         <!-- Step 2: Copy Link, QR Code or Download Portable Receiver -->
         <div>
           <div class="flex items-center justify-between mb-1">
-            <label class="text-[10px] font-mono text-zinc-400">2. KIRIM LINK / QR KE LAPTOP / HP LAIN</label>
-            <button type="button" onclick="toggleCustomBaseUrlEditor()" class="text-[10px] font-mono text-sky-400 hover:underline">Atur URL Web</button>
+            <label class="text-[10px] font-mono text-zinc-400">2. SHARE LINK / QR TO SECOND DEVICE</label>
+            <button type="button" onclick="toggleCustomBaseUrlEditor()" class="text-[10px] font-mono text-sky-400 hover:underline">Custom Base URL</button>
           </div>
           <div id="custom-base-url-box" class="hidden mb-1.5">
-            <input id="remote-custom-base-url" type="text" oninput="saveCustomBaseUrl(this.value)" placeholder="https://sites.google.com/view/acara-anda" class="w-full bg-[#101012] border border-[#2a2a30] rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-sky-500" style="user-select: text;" />
+            <input id="remote-custom-base-url" type="text" oninput="saveCustomBaseUrl(this.value)" placeholder="https://example.com/cueflow" class="w-full bg-[#101012] border border-[#2a2a30] rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-sky-500" style="user-select: text;" />
           </div>
           <div class="flex gap-1.5">
             <input id="remote-share-url-input" type="text" readonly class="flex-1 bg-[#101012] border border-[#2a2a30] rounded-lg px-2.5 py-1.5 font-mono text-[11px] text-zinc-300 focus:outline-none" style="user-select: text;" />
             <button type="button" onclick="copyShareUrl()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shrink-0 transition">Copy Link</button>
-            <button type="button" onclick="downloadPortableReceiverHTML()" title="Download file HTML mandiri untuk laptop kedua" class="px-2.5 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-emerald-300 text-xs font-bold shrink-0 transition">File HTML</button>
+            <button type="button" onclick="downloadPortableReceiverHTML()" title="Download standalone HTML receiver" class="px-2.5 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-emerald-300 text-xs font-bold shrink-0 transition">File HTML</button>
           </div>
 
           <!-- Instant Canvas QR Code -->
@@ -937,9 +1110,9 @@
 
         <!-- Step 3: Join as Receiver -->
         <div class="pt-2.5 border-t border-[#2a2a30]">
-          <label class="block text-[10px] font-mono text-zinc-400 mb-1.5">3. ATAU GABUNG SEBAGAI RECEIVER DI LAPTOP INI</label>
+          <label class="block text-[10px] font-mono text-zinc-400 mb-1.5">3. OR JOIN AS RECEIVER ON THIS DEVICE</label>
           <div class="flex gap-1.5">
-            <input id="remote-join-room-input" type="text" placeholder="Masukkan Room ID (misal: CF-1234)" class="flex-1 bg-[#101012] border border-[#2a2a30] rounded-lg px-3 py-1.5 font-mono text-xs text-white uppercase focus:outline-none focus:border-emerald-500" style="user-select: text;" />
+            <input id="remote-join-room-input" type="text" placeholder="Enter Room ID (e.g. CF-1234)" class="flex-1 bg-[#101012] border border-[#2a2a30] rounded-lg px-3 py-1.5 font-mono text-xs text-white uppercase focus:outline-none focus:border-emerald-500" style="user-select: text;" />
             <button type="button" onclick="joinRemoteRoomFromInput()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0 transition">Connect</button>
           </div>
         </div>
@@ -955,6 +1128,63 @@
     const CHANNEL_NAME = 'cueflow_pro_realtime_sync';
     const syncChannel = ('BroadcastChannel' in window) ? new BroadcastChannel(CHANNEL_NAME) : null;
 
+    const I18N_DICTIONARY = {
+      en: {
+        nav_editor: 'Editor',
+        nav_operator: 'Operator',
+        nav_cuesheet: 'Cuesheet',
+        nav_stage: 'Stage Timer',
+        nav_backstage: 'Backstage',
+        nav_clock: 'Studio Clock',
+        nav_timeline: 'Timeline',
+        btn_stage_page: 'Stage Page',
+        btn_popup: 'Popup',
+        btn_fullscreen: 'Fullscreen',
+        msg_sponsors_title: 'Stage Message & Sponsors',
+        op_msg_editor_title: 'Stage Message Editor',
+        takeover_toggle: 'Fullscreen Takeover',
+        btn_send_live: 'SEND LIVE',
+        btn_clear: 'Clear',
+        label_quick_presets: 'Quick Presets',
+        sponsor_editor_title: 'Sponsor Banner & Logo Editor',
+        sponsor_banner_label: 'SPONSOR BANNER / LINEUP',
+        sponsor_logos_label: 'SPONSOR LOGOS (1 PER LINE: NAME | URL)',
+        btn_sponsor_on_air: 'Sponsor ON AIR',
+        sponsor_presets_label: 'Sponsor Presets',
+        live_show_stack: 'Live Show Stack',
+        autofollow_cue: 'Auto-Follow Cue',
+        label_up_next: 'UP NEXT',
+        stage_now_on: 'NOW ON STAGE'
+      },
+      id: {
+        nav_editor: 'Editor',
+        nav_operator: 'Operator',
+        nav_cuesheet: 'Cuesheet',
+        nav_stage: 'Timer Panggung',
+        nav_backstage: 'Backstage',
+        nav_clock: 'Jam Studio',
+        nav_timeline: 'Timeline',
+        btn_stage_page: 'Halaman Panggung',
+        btn_popup: 'Popup',
+        btn_fullscreen: 'Layar Penuh',
+        msg_sponsors_title: 'Pesan Panggung & Sponsor',
+        op_msg_editor_title: 'Editor Pesan Panggung',
+        takeover_toggle: 'Takeover Layar Penuh',
+        btn_send_live: 'TAYANGKAN',
+        btn_clear: 'Hapus',
+        label_quick_presets: 'Preset Cepat',
+        sponsor_editor_title: 'Editor Banner & Logo Sponsor',
+        sponsor_banner_label: 'TEKS BANNER / DAFTAR SPONSOR',
+        sponsor_logos_label: 'LOGO SPONSOR (1 BARIS: NAMA | URL)',
+        btn_sponsor_on_air: 'Tayangkan Sponsor',
+        sponsor_presets_label: 'Preset Sponsor',
+        live_show_stack: 'Antrean Rundown Langsung',
+        autofollow_cue: 'Ikuti Cue Otomatis',
+        label_up_next: 'BERIKUTNYA',
+        stage_now_on: 'SEDANG TAMPIL'
+      }
+    };
+
     const TAG_COLORS = [
       { id: 'emerald', hex: '#10b981', label: 'Emerald' },
       { id: 'sky',     hex: '#0ea5e9', label: 'Sky Blue' },
@@ -968,6 +1198,8 @@
       return {
         showTitle: 'Global Tech Summit 2026',
         showStartTime: '09:00:00',
+        language: 'en',
+        fontFamily: 'Plus Jakarta Sans',
         warnThresholdSec: 120,
         dangerThresholdSec: 30,
         delayOffsetSec: 0,
@@ -986,6 +1218,29 @@
           align: 'center',
           scale: 'auto',
           showMiniTimer: true
+        },
+        sponsorBanner: {
+          visible: false,
+          text: 'OFFICIAL PARTNERS: QuantumCloud Systems • NovaTech Robotics • Merdeka Convention Hall',
+          logosText: [
+            'QuantumCloud | https://placehold.co/150x42/18181b/38bdf8?text=QuantumCloud',
+            'NovaTech | https://placehold.co/150x42/18181b/34d399?text=NovaTech',
+            'BroadcastOne | https://placehold.co/150x42/18181b/fbbf24?text=BroadcastOne'
+          ].join('\n'),
+          presets: [
+            {
+              id: 'sp-platinum',
+              name: 'Platinum & Gold',
+              text: 'PLATINUM: QuantumCloud Systems • GOLD: NovaTech Robotics & Lumina AI',
+              logosText: 'QuantumCloud | https://placehold.co/150x42/18181b/38bdf8?text=QuantumCloud\nNovaTech | https://placehold.co/150x42/18181b/34d399?text=NovaTech'
+            },
+            {
+              id: 'sp-media',
+              name: 'Media & Venue',
+              text: 'OFFICIAL MEDIA: BroadcastOne Network • VENUE: Merdeka Convention Hall',
+              logosText: 'BroadcastOne | https://placehold.co/150x42/18181b/fbbf24?text=BroadcastOne\nMerdeka Hall | https://placehold.co/150x42/18181b/e4e4e7?text=Merdeka+Hall'
+            }
+          ]
         },
         messageTemplates: [
           {
@@ -1137,7 +1392,14 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.items)) {
+            const def = createDefaultState();
             if (typeof parsed.autoDelaySync !== 'boolean') parsed.autoDelaySync = false;
+            if (!parsed.language) parsed.language = 'en';
+            if (!parsed.fontFamily) parsed.fontFamily = 'Plus Jakarta Sans';
+            parsed.sponsorBanner = Object.assign({}, def.sponsorBanner, parsed.sponsorBanner || {});
+            if (!Array.isArray(parsed.sponsorBanner.presets) || parsed.sponsorBanner.presets.length === 0) {
+              parsed.sponsorBanner.presets = def.sponsorBanner.presets;
+            }
             return parsed;
           }
         }
@@ -1175,7 +1437,56 @@
       return isRemoteReceiver ? (Date.now() + remoteClockSkewMs) : Date.now();
     }
 
+    function applyTypographyAndLanguage() {
+      const lang = appState.language === 'id' ? 'id' : 'en';
+      document.documentElement.lang = lang;
+
+      const enBtn = document.getElementById('btn-lang-en');
+      const idBtn = document.getElementById('btn-lang-id');
+      if (enBtn && idBtn) {
+        enBtn.className = lang === 'en'
+          ? 'px-1.5 py-0.5 rounded font-mono text-[10px] font-extrabold bg-emerald-600 text-white transition'
+          : 'px-1.5 py-0.5 rounded font-mono text-[10px] font-extrabold text-zinc-400 hover:text-white transition';
+        idBtn.className = lang === 'id'
+          ? 'px-1.5 py-0.5 rounded font-mono text-[10px] font-extrabold bg-emerald-600 text-white transition'
+          : 'px-1.5 py-0.5 rounded font-mono text-[10px] font-extrabold text-zinc-400 hover:text-white transition';
+      }
+
+      const dict = I18N_DICTIONARY[lang] || I18N_DICTIONARY.en;
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) el.textContent = dict[key];
+      });
+
+      const fontName = appState.fontFamily || 'Plus Jakarta Sans';
+      const fontSelect = document.getElementById('select-font-family');
+      if (fontSelect && fontSelect.value !== fontName) {
+        fontSelect.value = fontName;
+      }
+
+      const fontStackMap = {
+        'Plus Jakarta Sans': "'Plus Jakarta Sans', 'Poppins', 'Montserrat', sans-serif",
+        'Poppins': "'Poppins', 'Plus Jakarta Sans', 'Montserrat', sans-serif",
+        'Montserrat': "'Montserrat', 'Poppins', 'Plus Jakarta Sans', sans-serif",
+        'Moderniz': "'Montserrat', 'Moderniz', 'Poppins', sans-serif"
+      };
+      const stack = fontStackMap[fontName] || fontStackMap['Plus Jakarta Sans'];
+      document.documentElement.style.setProperty('--cueflow-font-family', stack);
+      document.body.style.fontFamily = stack;
+    }
+
+    function setLanguage(lang) {
+      appState.language = lang === 'id' ? 'id' : 'en';
+      saveAndBroadcast(true);
+    }
+
+    function setFontFamily(fontName) {
+      appState.fontFamily = fontName || 'Plus Jakarta Sans';
+      saveAndBroadcast(true);
+    }
+
     function saveAndBroadcast(rebuildDOM = false) {
+      applyTypographyAndLanguage();
       if (isRemoteReceiver) return;
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
@@ -1231,10 +1542,8 @@
       const prevDelay = appState.delayOffsetSec || 0;
       appState.showStartTime = normalized;
 
-      // Reset accumulated manual delay offsets / drift overrides so the entire rundown re-anchors cleanly
       appState.delayOffsetSec = 0;
 
-      // Reset active cue progress to clean anchor if not rolling
       if (appState.playback.status !== 'roll') {
         appState.playback.pausedElapsedSec = 0;
         if (appState.playback.status === 'running') {
@@ -1246,7 +1555,12 @@
 
       if (options.showNotification !== false) {
         const extraNote = prevDelay !== 0 ? ` (Delay offset ${prevDelay > 0 ? '+' : '-'}${formatOffsetDuration(prevDelay)} reset to 00:00)` : '';
-        showToast(`Start Time di-set ke ${normalized} — seluruh rundown dihitung ulang otomatis${extraNote}.`, 'emerald');
+        showToast(
+          appState.language === 'id'
+            ? `Start Time diatur ke ${normalized} — seluruh rundown dihitung ulang otomatis${extraNote}.`
+            : `Start Time set to ${normalized} — full rundown recalculated automatically${extraNote}.`,
+          'emerald'
+        );
       }
     }
 
@@ -1259,7 +1573,103 @@
         }
       }
       saveAndBroadcast(true);
-      showToast(`Rundown di-anchor ulang ke Start Time ${appState.showStartTime} (Offset 00:00).`, 'emerald');
+      showToast(
+        appState.language === 'id'
+          ? `Rundown di-anchor ulang ke Start Time ${appState.showStartTime} (Offset 00:00).`
+          : `Rundown re-anchored to Start Time ${appState.showStartTime} (Offset 00:00).`,
+        'emerald'
+      );
+    }
+
+    // =====================================================================
+    // SPONSOR BANNER & LOGOS EDITOR HELPERS
+    // =====================================================================
+    function parseSponsorLogos(logosText) {
+      const lines = String(logosText || '').split(/\r?\n/);
+      const items = [];
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        const parts = trimmed.split('|');
+        const name = (parts[0] || '').trim();
+        const url = (parts[1] || '').trim();
+        if (name || url) {
+          items.push({ name: name || 'Sponsor', url });
+        }
+      }
+      return items;
+    }
+
+    function updateSponsorBannerText(val) {
+      appState.sponsorBanner.text = val;
+      saveAndBroadcast(false);
+    }
+
+    function updateSponsorLogosText(val) {
+      appState.sponsorBanner.logosText = val;
+      saveAndBroadcast(true);
+    }
+
+    function toggleSponsorBannerVisible(checked) {
+      appState.sponsorBanner.visible = !!checked;
+      saveAndBroadcast(true);
+    }
+
+    function applySponsorToStageNow() {
+      const txtEl = document.getElementById('op-sponsor-banner-input');
+      const logosEl = document.getElementById('op-sponsor-logos-input');
+      if (txtEl) appState.sponsorBanner.text = txtEl.value;
+      if (logosEl) appState.sponsorBanner.logosText = logosEl.value;
+      appState.sponsorBanner.visible = true;
+      saveAndBroadcast(true);
+      showToast(appState.language === 'id' ? 'Sponsor ditayangkan ke layar panggung!' : 'Sponsor banner is now ON AIR!', 'emerald');
+    }
+
+    function clearSponsorBanner() {
+      appState.sponsorBanner.visible = false;
+      saveAndBroadcast(true);
+      showToast(appState.language === 'id' ? 'Banner sponsor disembunyikan.' : 'Sponsor banner hidden.', 'zinc');
+    }
+
+    function applySponsorPreset(presetId) {
+      const presets = appState.sponsorBanner?.presets || [];
+      const preset = presets.find(p => p.id === presetId);
+      if (!preset) return;
+      appState.sponsorBanner.text = preset.text || '';
+      appState.sponsorBanner.logosText = preset.logosText || '';
+      appState.sponsorBanner.visible = true;
+      saveAndBroadcast(true);
+      showToast(`Sponsor preset "${preset.name}" ON AIR.`, 'emerald');
+    }
+
+    function renderSponsorPresetsAndControls() {
+      const sp = appState.sponsorBanner || {};
+      const visCheckbox = document.getElementById('op-sponsor-visible-toggle');
+      const statusLabel = document.getElementById('op-sponsor-status-label');
+      const bannerInput = document.getElementById('op-sponsor-banner-input');
+      const logosInput = document.getElementById('op-sponsor-logos-input');
+      const presetsContainer = document.getElementById('op-sponsor-presets-list');
+
+      if (visCheckbox) visCheckbox.checked = !!sp.visible;
+      if (statusLabel) {
+        statusLabel.textContent = sp.visible ? 'ON AIR' : 'OFF';
+        statusLabel.className = sp.visible ? 'text-sky-400 font-extrabold' : 'text-zinc-400';
+      }
+      if (bannerInput && document.activeElement !== bannerInput) {
+        bannerInput.value = sp.text || '';
+      }
+      if (logosInput && document.activeElement !== logosInput) {
+        logosInput.value = sp.logosText || '';
+      }
+      if (presetsContainer) {
+        const list = sp.presets || [];
+        presetsContainer.innerHTML = list.map(p => `
+          <button type="button" onclick="applySponsorPreset('${p.id}')"
+            class="px-2 py-1 rounded bg-[#1e1e22] hover:bg-sky-500/20 hover:text-sky-300 border border-[#2a2a30] text-[10px] font-mono text-zinc-200 transition">
+            ${escapeHtml(p.name)}
+          </button>
+        `).join('');
+      }
     }
 
     // =====================================================================
@@ -1358,7 +1768,7 @@
       if (!input) return;
       let val = input.value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
       if (!val) {
-        showToast('Room ID tidak boleh kosong.', 'amber');
+        showToast('Room ID cannot be empty.', 'amber');
         return;
       }
       if (/^\d{4}$/.test(val)) val = 'CF-' + val;
@@ -1375,7 +1785,7 @@
       }
       initPeerHost();
       selectRemoteOutputView(selectedRemoteOutputView || 'stage');
-      showToast(`Room ID permanen disimpan: ${myRoomCode}`, 'emerald');
+      showToast(`Permanent Room ID saved: ${myRoomCode}`, 'emerald');
     }
 
     function initPeerHost() {
@@ -1401,7 +1811,7 @@
         });
 
         peerInstance.on('open', () => {
-          if (statusText) statusText.textContent = 'Host Online • Siap menerima koneksi';
+          if (statusText) statusText.textContent = 'Host Online • Ready for sync';
           if (hostDot) hostDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
           if (badgeLabel) badgeLabel.textContent = `Sync: ${myRoomCode}`;
 
@@ -1454,7 +1864,7 @@
 
         peerInstance.on('error', (err) => {
           if (err && err.type === 'unavailable-id') {
-            if (statusText) statusText.textContent = `Menunggu ID ${myRoomCode} siap...`;
+            if (statusText) statusText.textContent = `Waiting for ID ${myRoomCode}...`;
             if (hostDot) hostDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
             setTimeout(() => {
               if (peerInstance && !peerInstance.destroyed) {
@@ -1464,19 +1874,19 @@
               initPeerHost();
             }, 1800);
           } else {
-            if (statusText) statusText.textContent = 'Sync Lokal Aktif';
+            if (statusText) statusText.textContent = 'Local Sync Active';
             if (hostDot) hostDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400';
           }
         });
       } catch (_) {
-        if (statusText) statusText.textContent = 'Sync Lokal Aktif';
+        if (statusText) statusText.textContent = 'Local Sync Active';
         if (hostDot) hostDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400';
       }
     }
 
     function connectAsRemoteReceiver(roomCode, targetView = null) {
       if (typeof Peer === 'undefined') {
-        showToast('Koneksi internet diperlukan untuk sync antar laptop.', 'red');
+        showToast('Internet connection required for cross-device sync.', 'red');
         return;
       }
       let cleanCode = String(roomCode || '').trim().toUpperCase();
@@ -1496,7 +1906,7 @@
 
       const badgeLabel = document.getElementById('remote-sync-badge-label');
       if (badgeLabel) badgeLabel.textContent = `Connecting ${cleanCode}...`;
-      showToast(`Menghubungkan ke Room ${cleanCode}...`, 'zinc');
+      showToast(`Connecting to Room ${cleanCode}...`, 'zinc');
 
       try {
         peerInstance = new Peer(undefined, {
@@ -1524,7 +1934,7 @@
           clientConnection.on('open', () => {
             clearTimeout(connectTimeout);
             if (badgeLabel) badgeLabel.textContent = `Live: ${cleanCode}`;
-            showToast(`Terhubung ke Room ${cleanCode}!`, 'emerald');
+            showToast(`Connected to Room ${cleanCode}!`, 'emerald');
 
             try {
               clientConnection.send({ type: 'REQUEST_FULL_STATE' });
@@ -1559,6 +1969,7 @@
                 remoteClockSkewMs = data.hostNow - Date.now();
               }
               appState = data.state;
+              applyTypographyAndLanguage();
               if (data.rebuildDOM) {
                 renderAllStaticViews();
               }
@@ -1580,7 +1991,7 @@
         });
       } catch (_) {
         if (badgeLabel) badgeLabel.textContent = `Share (${myRoomCode})`;
-        showToast('Gagal membuka koneksi WebRTC di browser ini.', 'amber');
+        showToast('Failed to open WebRTC connection in this browser.', 'amber');
       }
     }
 
@@ -1641,13 +2052,13 @@
 
     function copyShareUrl() {
       const url = document.getElementById('remote-share-url-input').value;
-      copyTextFallback(url, 'Output link copied! Paste in another laptop browser.');
+      copyTextFallback(url, 'Output link copied! Paste in another browser.');
     }
 
     function joinRemoteRoomFromInput() {
       const code = document.getElementById('remote-join-room-input').value.trim();
       if (!code) {
-        showToast('Masukkan Room ID terlebih dahulu.', 'amber');
+        showToast('Please enter a Room ID first.', 'amber');
         return;
       }
       closeRemoteShareModal();
@@ -1777,6 +2188,7 @@
       syncChannel.onmessage = (event) => {
         if (event.data && event.data.type === 'STATE_UPDATE') {
           appState = event.data.state;
+          applyTypographyAndLanguage();
           if (event.data.rebuildDOM) {
             renderAllStaticViews();
           }
@@ -1789,6 +2201,7 @@
       if (e.key === STORAGE_KEY && e.newValue) {
         try {
           appState = JSON.parse(e.newValue);
+          applyTypographyAndLanguage();
           renderAllStaticViews();
           updateRealtimeTick();
         } catch (_) {}
@@ -1867,8 +2280,8 @@
       saveAndBroadcast(true);
       showToast(
         appState.autoDelaySync
-          ? 'Auto-Delay Sync AKTIF (menghitung drift dari jam aktual saat Start).'
-          : 'Auto-Delay Sync NONAKTIF (rundown tetap ter-anchor murni ke Start Time).',
+          ? 'Auto-Delay Sync ON (calculates drift from wall clock on Start).'
+          : 'Auto-Delay Sync OFF (rundown anchored strictly to Start Time).',
         appState.autoDelaySync ? 'emerald' : 'zinc'
       );
     }
@@ -2152,44 +2565,25 @@
     // STAGE MESSAGES & QUICK TEMPLATES
     // =====================================================================
     function getDefaultMessageTemplates() {
-      return [
-        {
-          id: 'tpl-sponsors',
-          name: 'Thanks to Sponsors',
-          color: 'sky',
-          text: '# ==SPECIAL THANKS TO OUR SPONSORS==\n• **Platinum Partner:** QuantumCloud Systems\n• **Gold Partner:** NovaTech Robotics & Lumina AI\n• **Official Media Partner:** BroadcastOne Network\n• **Venue & Production:** Merdeka Convention Hall',
-          fullscreen: true,
-          align: 'center',
-          scale: 'auto',
-          blink: false
-        },
-        {
-          id: 'tpl-wrapup',
-          name: 'Wrap Up / 1m',
-          color: 'amber',
-          text: '# ==WRAP UP PLEASE==\n**1 MINUTE REMAINING** — Please conclude your final point.',
-          fullscreen: false,
-          align: 'center',
-          scale: 'auto',
-          blink: true
-        },
-        {
-          id: 'tpl-standby',
-          name: 'Standby Next',
-          color: 'emerald',
-          text: '# STANDBY FOR NEXT SEGMENT\n• **Next on Stage:** Keynote Panel & Q&A\n• Mic check complete — Watch Stage Manager cue',
-          fullscreen: true,
-          align: 'left',
-          scale: 'auto',
-          blink: false
-        }
-      ];
+      return createDefaultState().messageTemplates;
     }
 
     function ensureMessageTemplates() {
       if (!Array.isArray(appState.messageTemplates) || appState.messageTemplates.length === 0) {
         appState.messageTemplates = getDefaultMessageTemplates();
       }
+    }
+
+    function sendOperatorMessageNow() {
+      const opInput = document.getElementById('op-stage-message-input');
+      const opFs = document.getElementById('op-msg-fullscreen-toggle');
+      const opBlink = document.getElementById('op-msg-blink-toggle');
+      if (opInput) appState.stageMessage.text = opInput.value;
+      if (opFs) appState.stageMessage.fullscreen = opFs.checked;
+      if (opBlink) appState.stageMessage.blink = opBlink.checked;
+      appState.stageMessage.visible = true;
+      saveAndBroadcast(true);
+      showToast(appState.language === 'id' ? 'Pesan panggung ditayangkan!' : 'Stage message sent ON AIR!', 'amber');
     }
 
     function renderQuickTemplatesButtons() {
@@ -2530,7 +2924,7 @@
     // =====================================================================
     function exportRundownExcel() {
       if (typeof XLSX === 'undefined') {
-        showToast('Library Excel sedang dimuat, coba sesaat lagi.', 'amber');
+        showToast('Excel library loading, try again shortly.', 'amber');
         return;
       }
 
@@ -2576,7 +2970,7 @@
       XLSX.utils.book_append_sheet(wb, ws, 'Rundown');
       const safeFilename = `${appState.showTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-rundown.xlsx`;
       XLSX.writeFile(wb, safeFilename);
-      showToast('Rundown berhasil di-export ke Excel (.xlsx)!', 'emerald');
+      showToast('Rundown exported to Excel (.xlsx)!', 'emerald');
     }
 
     function printCuesheet() {
@@ -2690,7 +3084,7 @@
       doc.open();
       doc.write(printDocHtml);
       doc.close();
-      showToast('Membuka dialog cetak Cuesheet...', 'emerald');
+      showToast('Opening print dialog...', 'emerald');
     }
 
     function exportRundownJSON() {
@@ -2751,7 +3145,7 @@
         try {
           if (isExcel) {
             if (typeof XLSX === 'undefined') {
-              showToast('Library Excel belum siap.', 'red');
+              showToast('Excel library not ready yet.', 'red');
               return;
             }
             const data = new Uint8Array(ev.target.result);
@@ -2798,16 +3192,16 @@
             if (importedItems.length > 0) {
               appState.items = importedItems;
               saveAndBroadcast(true);
-              showToast(`Berhasil import ${importedItems.length} baris dari Excel!`, 'emerald');
+              showToast(`Imported ${importedItems.length} rows from Excel!`, 'emerald');
             } else {
-              showToast('Tidak ditemukan data rundown yang valid di file Excel.', 'amber');
+              showToast('No valid rundown rows found in Excel file.', 'amber');
             }
           } else {
             const text = ev.target.result;
             if (file.name.endsWith('.json')) {
               const parsed = JSON.parse(text);
               if (parsed && Array.isArray(parsed.items)) {
-                appState = parsed;
+                appState = Object.assign(createDefaultState(), parsed);
                 saveAndBroadcast(true);
                 showToast('JSON rundown imported successfully!', 'emerald');
               } else {
@@ -2911,7 +3305,7 @@
         cleanUrl.searchParams.set('popup', '1');
         cleanUrl.searchParams.set('room', myRoomCode);
         const targetStr = cleanUrl.toString();
-        copyTextFallback(targetStr, 'Link Laman Stage Timer Murni disalin!');
+        copyTextFallback(targetStr, 'Clean Stage Timer link copied!');
         window.open(targetStr, '_blank');
         return;
       }
@@ -2921,7 +3315,7 @@
         switchView('stage');
         isPopupMode = true;
         updateFullscreenButtonsUI();
-        showToast('Beralih ke mode Stage Timer Murni.', 'emerald');
+        showToast('Switched to Clean Stage Timer view.', 'emerald');
         return;
       }
 
@@ -2936,7 +3330,7 @@
       popupWin.document.write('<!DOCTYPE html>\n' + clonedDoc.outerHTML);
       popupWin.document.close();
       window._cueflowPopupRef = popupWin;
-      showToast('Laman khusus Stage Timer dibuka!', 'emerald');
+      showToast('Clean Stage Timer window opened!', 'emerald');
     }
 
     document.getElementById('btn-popup-window').addEventListener('click', () => {
@@ -3013,7 +3407,7 @@
           : 'px-2.5 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer';
       }
       if (masterIcon) masterIcon.setAttribute('data-lucide', isActive ? 'minimize' : 'maximize');
-      if (masterLabel) masterLabel.textContent = isActive ? 'Exit Full' : 'Fullscreen';
+      if (masterLabel) masterLabel.textContent = isActive ? 'Exit Full' : (appState.language === 'id' ? 'Layar Penuh' : 'Fullscreen');
 
       const stageBtn = document.getElementById('btn-stage-fullscreen');
       const stageIcon = document.getElementById('icon-stage-fullscreen');
@@ -3078,7 +3472,7 @@
             }).catch(() => {
               isKioskFullscreenFallback = true;
               updateFullscreenButtonsUI();
-              showToast('Fullscreen Kiosk aktif (klik EXIT FULL di pojok kanan atas untuk keluar).', 'emerald');
+              showToast('Fullscreen active (click EXIT FULL in top-right to exit).', 'emerald');
             });
             return;
           } else {
@@ -3091,7 +3485,7 @@
 
       isKioskFullscreenFallback = true;
       updateFullscreenButtonsUI();
-      showToast('Fullscreen Kiosk aktif (klik EXIT FULL di pojok kanan atas untuk keluar).', 'emerald');
+      showToast('Fullscreen active (click EXIT FULL in top-right to exit).', 'emerald');
     }
 
     ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(evt => {
@@ -3203,6 +3597,8 @@
       document.getElementById('msg-fullscreen-toggle').checked = !!appState.stageMessage.fullscreen;
       const opFsToggle = document.getElementById('op-msg-fullscreen-toggle');
       if (opFsToggle) opFsToggle.checked = !!appState.stageMessage.fullscreen;
+      const opBlinkToggle = document.getElementById('op-msg-blink-toggle');
+      if (opBlinkToggle) opBlinkToggle.checked = !!appState.stageMessage.blink;
 
       const showMiniTimerEl = document.getElementById('msg-show-timer-toggle');
       if (showMiniTimerEl) showMiniTimerEl.checked = appState.stageMessage.showMiniTimer !== false;
@@ -3221,14 +3617,14 @@
         toggleMsgBtn.className = 'px-3 py-1.5 rounded-lg bg-amber-500 text-black text-xs font-extrabold transition';
         toggleMsgBtn.textContent = 'LIVE (HIDE)';
         if (opToggleMsgBtn) {
-          opToggleMsgBtn.className = 'px-3 py-1 rounded-lg bg-amber-500 text-black text-xs font-extrabold transition';
-          opToggleMsgBtn.textContent = 'LIVE (HIDE)';
+          opToggleMsgBtn.className = 'px-2.5 py-1 rounded-lg bg-amber-500 text-black text-xs font-extrabold transition';
+          opToggleMsgBtn.textContent = 'LIVE';
         }
       } else {
         toggleMsgBtn.className = 'px-3 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-xs font-bold text-zinc-200 transition';
         toggleMsgBtn.textContent = 'ON AIR';
         if (opToggleMsgBtn) {
-          opToggleMsgBtn.className = 'px-3 py-1 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] text-zinc-200 text-xs font-bold border border-[#2a2a30] transition';
+          opToggleMsgBtn.className = 'px-2.5 py-1 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] text-zinc-200 text-xs font-bold border border-[#2a2a30] transition';
           opToggleMsgBtn.textContent = 'ON AIR';
         }
       }
@@ -3241,6 +3637,7 @@
       renderBackstageSchedule(computed);
       renderTimelineBlocks(computed);
       renderQuickTemplatesButtons();
+      renderSponsorPresetsAndControls();
 
       if (window.lucide) lucide.createIcons();
     }
@@ -3631,6 +4028,10 @@
       document.getElementById('stage-wall-clock').textContent = wallHMS;
       document.getElementById('bs-wall-clock').textContent = wallHMS;
       document.getElementById('clock-digital-hms').textContent = wallHMS;
+      const opMonClock = document.getElementById('op-stage-mon-wall-clock');
+      if (opMonClock) opMonClock.textContent = wallHMS;
+      const opMonTakeoverClock = document.getElementById('op-stage-mon-takeover-clock');
+      if (opMonTakeoverClock) opMonTakeoverClock.textContent = wallHMS;
 
       const dateOptions = { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' };
       document.getElementById('clock-date-str').textContent = now.toLocaleDateString('en-US', dateOptions).toUpperCase();
@@ -3690,12 +4091,22 @@
 
       let timerTextColor = 'text-emerald-400';
       let barFillColor = 'bg-emerald-500';
+      let stateLabel = 'NORMAL';
+      let monitorBorderClass = 'border-emerald-500/35';
+      let stateBadgeClass = 'bg-emerald-500/15 text-emerald-300';
+
       if (isOvertime || isDanger) {
         timerTextColor = 'text-red-500';
         barFillColor = 'bg-red-500';
+        stateLabel = isOvertime ? 'OVERTIME' : 'CRITICAL';
+        monitorBorderClass = 'border-red-500/60';
+        stateBadgeClass = 'bg-red-500/20 text-red-400';
       } else if (isWarning) {
         timerTextColor = 'text-amber-400';
         barFillColor = 'bg-amber-500';
+        stateLabel = 'WARNING';
+        monitorBorderClass = 'border-amber-500/55';
+        stateBadgeClass = 'bg-amber-500/20 text-amber-300';
       }
 
       const formattedCountdown = formatCountdown(remainingSec);
@@ -3773,17 +4184,53 @@
       document.getElementById('mini-cue-title').textContent = activeCue ? activeCue.title : 'No Active Cue';
       document.getElementById('mini-next-title').textContent = nextCueObj ? `Next: ${nextCueObj.title}` : 'Next: End of Show';
 
+      // Update Strict 16:9 Live Stage Timer Monitor inside Operator View
+      const opMonEl = document.getElementById('op-live-stage-monitor');
+      if (opMonEl) {
+        opMonEl.className = `monitor-16-9 bg-[#0b0b0d] border-2 ${monitorBorderClass} rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between shadow-xl relative overflow-hidden transition-colors duration-200 shrink-0`;
+      }
+      const opMonCueBadge = document.getElementById('op-stage-mon-cue-badge');
+      if (opMonCueBadge) opMonCueBadge.textContent = activeCue ? `CUE ${activeCue.cueNumber}` : 'STANDBY';
+      const opMonStateBadge = document.getElementById('op-stage-mon-state-badge');
+      if (opMonStateBadge) {
+        opMonStateBadge.textContent = stateLabel;
+        opMonStateBadge.className = `px-1.5 py-0.5 rounded font-mono text-[8px] font-extrabold uppercase shrink-0 ${stateBadgeClass}`;
+      }
+      const opMonTitle = document.getElementById('op-stage-mon-title');
+      if (opMonTitle) opMonTitle.textContent = activeCue ? activeCue.title : 'Standby';
+      const opMonTargetEnd = document.getElementById('op-stage-mon-target-end');
+      if (opMonTargetEnd) {
+        const targetEndSec = appState.playback.status === 'running'
+          ? (nowSecondsOfDay + remainingSec)
+          : (activeCue ? activeCue.effEndSec : 0);
+        opMonTargetEnd.textContent = activeCue ? `END ${secondsToHMS(targetEndSec)}` : 'END --:--:--';
+      }
+      const opMonCd = document.getElementById('op-stage-mon-countdown');
+      if (opMonCd) {
+        opMonCd.textContent = formattedCountdown;
+        opMonCd.className = `font-mono text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tighter leading-none select-none ${timerTextColor} ${isOvertime ? 'animate-broadcast-blink' : ''}`;
+      }
+      const opMonProgress = document.getElementById('op-stage-mon-progress');
+      if (opMonProgress) {
+        opMonProgress.style.width = `${progressPct}%`;
+        opMonProgress.className = `h-full transition-all duration-200 ${barFillColor}`;
+      }
+      const opMonNextTitle = document.getElementById('op-stage-mon-next-title');
+      if (opMonNextTitle) opMonNextTitle.textContent = nextCueObj ? nextCueObj.title : 'End of Rundown';
+      const opMonNextStart = document.getElementById('op-stage-mon-next-start');
+      if (opMonNextStart) opMonNextStart.textContent = nextCueObj ? secondsToHMS(nextCueObj.effStartSec) : '—';
+
       if (activeCue) {
         document.getElementById('op-now-status-pill').textContent = `${appState.playback.status.toUpperCase()} • CUE ${activeCue.cueNumber}`;
         document.getElementById('op-now-times').textContent = `${secondsToHMS(activeCue.effStartSec)} → ${secondsToHMS(activeCue.effEndSec)}`;
         document.getElementById('op-now-title').textContent = activeCue.title;
         const opNowSub = document.getElementById('op-now-subtitle');
         opNowSub.textContent = activeCue.subtitle || '—';
-        opNowSub.className = 'text-xs text-zinc-300 mt-1 whitespace-pre-line leading-relaxed bg-[#101012] border border-[#2a2a30] rounded-lg px-2.5 py-2 max-h-32 overflow-y-auto';
+        opNowSub.className = 'text-xs text-zinc-300 mt-1 whitespace-pre-line leading-relaxed bg-[#101012] border border-[#2a2a30] rounded-lg px-2.5 py-2 max-h-28 overflow-y-auto';
 
         const opCd = document.getElementById('op-countdown');
         opCd.textContent = formattedCountdown;
-        opCd.className = `font-mono text-6xl xl:text-7xl font-extrabold tabular-nums tracking-tighter ${timerTextColor} ${isOvertime ? 'animate-broadcast-blink' : ''}`;
+        opCd.className = `font-mono text-4xl xl:text-5xl font-extrabold tabular-nums tracking-tighter ${timerTextColor} ${isOvertime ? 'animate-broadcast-blink' : ''}`;
 
         const opBar = document.getElementById('op-progress-bar');
         opBar.style.width = `${progressPct}%`;
@@ -3821,6 +4268,44 @@
       document.getElementById('stage-next-title').textContent = nextCueObj ? nextCueObj.title : 'End of Show';
       document.getElementById('stage-next-subtitle').textContent = nextCueObj ? (nextCueObj.subtitle || '') : '';
 
+      // Render Sponsor Banner & Logos Strip on Stage Output
+      const sponsorStrip = document.getElementById('stage-sponsor-strip');
+      const sponsorTextEl = document.getElementById('stage-sponsor-text');
+      const sponsorLogosEl = document.getElementById('stage-sponsor-logos');
+      const sp = appState.sponsorBanner || {};
+      const parsedLogos = parseSponsorLogos(sp.logosText || '');
+      const hasSponsorContent = sp.visible && ((sp.text || '').trim().length > 0 || parsedLogos.length > 0);
+
+      if (sponsorStrip) {
+        if (hasSponsorContent) {
+          sponsorStrip.classList.remove('hidden');
+          if (sponsorTextEl) {
+            sponsorTextEl.textContent = sp.text || '';
+            sponsorTextEl.style.display = (sp.text || '').trim() ? '' : 'none';
+          }
+          if (sponsorLogosEl) {
+            sponsorLogosEl.innerHTML = parsedLogos.map(logo => {
+              const fallbackImg = `https://placehold.co/150x42/18181b/e4e4e7?text=${encodeURIComponent(logo.name)}`;
+              if (logo.url) {
+                return `
+                  <div class="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-3 py-1.5">
+                    <img src="${escapeHtml(logo.url)}" alt="${escapeHtml(logo.name)}" onerror="this.onerror=null;this.src='${fallbackImg}';" class="h-7 sm:h-8 w-auto object-contain rounded" />
+                    <span class="text-xs font-bold text-zinc-200">${escapeHtml(logo.name)}</span>
+                  </div>
+                `;
+              }
+              return `
+                <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-1.5 text-xs font-extrabold text-white tracking-wide">
+                  ${escapeHtml(logo.name)}
+                </div>
+              `;
+            }).join('');
+          }
+        } else {
+          sponsorStrip.classList.add('hidden');
+        }
+      }
+
       const msgBanner = document.getElementById('stage-message-banner');
       const msgText = document.getElementById('stage-message-text');
       const takeoverOverlay = document.getElementById('stage-takeover-overlay');
@@ -3835,6 +4320,12 @@
       const miniTakeover = document.getElementById('mini-takeover-overlay');
       const miniTakeoverContent = document.getElementById('mini-takeover-content');
       const miniTakeoverTimer = document.getElementById('mini-takeover-timer');
+
+      const opMonBanner = document.getElementById('op-stage-mon-msg-banner');
+      const opMonBannerText = document.getElementById('op-stage-mon-msg-text');
+      const opMonTakeover = document.getElementById('op-stage-mon-takeover');
+      const opMonTakeoverText = document.getElementById('op-stage-mon-takeover-text');
+      const opMonTakeoverTimer = document.getElementById('op-stage-mon-takeover-timer');
 
       const rawMsg = appState.stageMessage.text || '';
       const hasMsg = appState.stageMessage.visible && rawMsg.trim().length > 0;
@@ -3880,20 +4371,44 @@
             miniTakeoverContent.className = `rich-msg-render text-white text-[11px] leading-snug overflow-y-auto my-auto ${alignClass} ${blinkClass}`;
             miniTakeoverTimer.textContent = formattedCountdown;
           }
+
+          if (opMonBanner) opMonBanner.classList.add('hidden');
+          if (opMonTakeover) {
+            opMonTakeover.classList.remove('hidden');
+            if (opMonTakeoverText) {
+              opMonTakeoverText.innerHTML = renderedHtml;
+              opMonTakeoverText.className = `rich-msg-render text-white font-bold text-xs sm:text-sm leading-tight break-words w-full ${alignClass} ${blinkClass}`;
+            }
+            if (opMonTakeoverTimer) {
+              opMonTakeoverTimer.textContent = formattedCountdown;
+              opMonTakeoverTimer.className = `font-mono text-xs font-extrabold tabular-nums ${timerTextColor}`;
+            }
+          }
         } else {
           takeoverOverlay.classList.add('hidden');
           msgBanner.classList.remove('hidden');
+          msgBanner.className = `my-2 mx-auto w-full max-w-6xl rounded-2xl px-6 py-4 shadow-2xl z-20 ${isTransparent ? 'bg-amber-500/95 text-black backdrop-blur-md' : 'bg-amber-500 text-black'} ${blinkClass}`;
 
           const bannerFontSize = computeDynamicFontSize(rawMsg, appState.stageMessage.scale, false);
           msgText.innerHTML = renderedHtml;
           msgText.style.fontSize = bannerFontSize;
-          msgText.className = `rich-msg-render banner-mode font-extrabold tracking-tight leading-snug break-words ${alignClass} ${blinkClass}`;
+          msgText.style.lineHeight = '1.22';
+          msgText.className = `rich-msg-render banner-mode font-extrabold tracking-tight break-words ${alignClass}`;
 
           if (miniTakeover) miniTakeover.classList.add('hidden');
           if (miniBanner) {
             miniBanner.classList.remove('hidden');
-            miniBanner.innerHTML = renderedHtml;
-            miniBanner.className = `mt-2 bg-amber-500 text-black rounded-lg px-2.5 py-1.5 text-[10px] font-bold leading-snug break-words ${alignClass} ${blinkClass}`;
+            miniBanner.className = `mt-2 bg-amber-500 text-black rounded-lg px-2.5 py-1.5 text-[10px] font-bold ${blinkClass}`;
+            miniBanner.innerHTML = `<div class="rich-msg-render banner-mode leading-snug ${alignClass}">${renderedHtml}</div>`;
+          }
+
+          if (opMonTakeover) opMonTakeover.classList.add('hidden');
+          if (opMonBanner) {
+            opMonBanner.classList.remove('hidden');
+            if (opMonBannerText) {
+              opMonBannerText.innerHTML = renderedHtml;
+              opMonBannerText.className = `rich-msg-render banner-mode text-[10px] font-extrabold leading-tight truncate ${alignClass} ${blinkClass}`;
+            }
           }
         }
       } else {
@@ -3901,44 +4416,50 @@
         takeoverOverlay.classList.add('hidden');
         if (miniBanner) miniBanner.classList.add('hidden');
         if (miniTakeover) miniTakeover.classList.add('hidden');
+        if (opMonBanner) opMonBanner.classList.add('hidden');
+        if (opMonTakeover) opMonTakeover.classList.add('hidden');
       }
 
-      document.getElementById('bs-now-cue-num').textContent = activeCue ? `CUE ${activeCue.cueNumber}` : 'STANDBY';
+      document.getElementById('bs-now-cue-num').textContent = activeCue ? `CUE ${activeCue.cueNumber}` : 'CUE';
       document.getElementById('bs-now-title').textContent = activeCue ? activeCue.title : 'Standby';
       document.getElementById('bs-now-subtitle').textContent = activeCue ? (activeCue.subtitle || '') : '';
       const bsCd = document.getElementById('bs-countdown');
       bsCd.textContent = formattedCountdown;
-      bsCd.className = `font-mono text-4xl font-extrabold tabular-nums ${timerTextColor}`;
+      bsCd.className = `font-mono text-4xl font-extrabold tabular-nums ${timerTextColor} ${isOvertime ? 'animate-broadcast-blink' : ''}`;
 
       const bsMsgBox = document.getElementById('bs-message-box');
-      if (appState.stageMessage.visible && appState.stageMessage.text.trim()) {
+      if (hasMsg) {
         bsMsgBox.classList.remove('hidden');
-        document.getElementById('bs-message-text').textContent = appState.stageMessage.text;
+        document.getElementById('bs-message-text').innerHTML = `<div class="rich-msg-render text-left">${parseRichStageMessage(rawMsg)}</div>`;
       } else {
         bsMsgBox.classList.add('hidden');
       }
 
-      const clockOnAir = document.getElementById('clock-onair-pill');
-      if (appState.playback.status === 'running' || appState.playback.status === 'roll') {
-        clockOnAir.textContent = 'ON AIR';
-        clockOnAir.className = 'px-3 py-1 rounded-full text-xs font-mono font-extrabold tracking-widest uppercase mb-2 bg-red-600 text-white shadow-lg shadow-red-900/50';
+      const clockPill = document.getElementById('clock-onair-pill');
+      if (appState.playback.status === 'running') {
+        clockPill.textContent = 'ON AIR';
+        clockPill.className = 'px-3 py-1 rounded-full text-xs font-mono font-extrabold tracking-widest uppercase mb-2 bg-red-600 text-white animate-pulse';
+      } else if (appState.playback.status === 'roll') {
+        clockPill.textContent = 'ROLL SYNC';
+        clockPill.className = 'px-3 py-1 rounded-full text-xs font-mono font-extrabold tracking-widest uppercase mb-2 bg-sky-600 text-white';
       } else {
-        clockOnAir.textContent = appState.playback.status.toUpperCase();
-        clockOnAir.className = 'px-3 py-1 rounded-full text-xs font-mono font-extrabold tracking-widest uppercase mb-2 bg-zinc-800 text-zinc-400 border border-zinc-700';
+        clockPill.textContent = appState.playback.status.toUpperCase();
+        clockPill.className = 'px-3 py-1 rounded-full text-xs font-mono font-extrabold tracking-widest uppercase mb-2 bg-zinc-800 text-zinc-400 border border-zinc-700';
       }
+
       document.getElementById('clock-cue-title').textContent = activeCue ? activeCue.title : 'No Active Cue';
       document.getElementById('clock-cue-sub').textContent = activeCue ? (activeCue.subtitle || '') : '';
       const clockCd = document.getElementById('clock-cue-countdown');
       clockCd.textContent = formattedCountdown;
       clockCd.className = `font-mono text-4xl font-extrabold tabular-nums mt-0.5 ${timerTextColor}`;
       document.getElementById('clock-cue-end').textContent = activeCue ? secondsToHMS(activeCue.effEndSec) : '--:--:--';
-      document.getElementById('clock-next-title').textContent = nextCueObj ? nextCueObj.title : 'End of Show';
+      document.getElementById('clock-next-title').textContent = nextCueObj ? nextCueObj.title : 'End of Rundown';
 
       const playhead = document.getElementById('timeline-playhead');
-      if (playhead && cues.length > 0 && activeCue) {
+      if (playhead && cues.length > 0) {
         const startSec = cues[0].effStartSec;
-        const currentPosSec = activeCue.effStartSec + elapsedSec;
-        const leftPx = Math.max(0, ((currentPosSec - startSec) / 60) * timelinePxPerMin);
+        const offsetMin = (nowSecondsOfDay - startSec) / 60;
+        const leftPx = Math.max(0, offsetMin * timelinePxPerMin);
         playhead.style.left = `${leftPx}px`;
       }
     }
@@ -3946,36 +4467,22 @@
     // =====================================================================
     // EVENT LISTENERS, KEYBOARD SHORTCUTS & INITIALIZATION
     // =====================================================================
-    function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
+    document.getElementById('btn-play-pause').addEventListener('click', togglePlayPause);
+    document.getElementById('btn-next-cue').addEventListener('click', nextCue);
+    document.getElementById('btn-prev-cue').addEventListener('click', prevCue);
+    document.getElementById('btn-stop-reset').addEventListener('click', stopPlayback);
+    document.getElementById('btn-roll-mode').addEventListener('click', toggleRollMode);
 
-    function autoGrowTextarea(el) {
-      if (!el) return;
-      el.style.height = 'auto';
-      el.style.height = Math.max(44, el.scrollHeight) + 'px';
-    }
-
-    const bindListener = (id, event, handler) => {
-      const el = document.getElementById(id);
-      if (el) el.addEventListener(event, handler);
-    };
-
-    bindListener('btn-play-pause', 'click', togglePlayPause);
-    bindListener('btn-next-cue', 'click', nextCue);
-    bindListener('btn-prev-cue', 'click', prevCue);
-    bindListener('btn-roll-mode', 'click', toggleRollMode);
-    bindListener('btn-stop-reset', 'click', stopPlayback);
-
-    bindListener('input-show-start', 'change', (e) => {
-      applyNewStartTimeAndResetRundown(e.target.value, { showNotification: true });
+    document.getElementById('input-show-title').addEventListener('change', (e) => {
+      appState.showTitle = e.target.value.trim() || 'Untitled Show';
+      saveAndBroadcast(true);
     });
 
-    bindListener('input-show-start', 'keydown', (e) => {
+    const startInputEl = document.getElementById('input-show-start');
+    startInputEl.addEventListener('change', (e) => {
+      applyNewStartTimeAndResetRundown(e.target.value, { showNotification: true });
+    });
+    startInputEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
         applyNewStartTimeAndResetRundown(e.target.value, { showNotification: true });
@@ -3983,172 +4490,172 @@
       }
     });
 
-    bindListener('input-show-title', 'input', (e) => {
-      appState.showTitle = e.target.value;
-      saveAndBroadcast(true);
-    });
-
-    bindListener('input-warn-sec', 'change', (e) => {
-      appState.warnThresholdSec = Math.max(5, parseInt(e.target.value, 10) || 60);
+    document.getElementById('input-warn-sec').addEventListener('change', (e) => {
+      appState.warnThresholdSec = Math.max(1, parseInt(e.target.value, 10) || 120);
       saveAndBroadcast(false);
     });
 
-    bindListener('input-danger-sec', 'change', (e) => {
-      appState.dangerThresholdSec = Math.max(1, parseInt(e.target.value, 10) || 15);
+    document.getElementById('input-danger-sec').addEventListener('change', (e) => {
+      appState.dangerThresholdSec = Math.max(1, parseInt(e.target.value, 10) || 30);
       saveAndBroadcast(false);
     });
 
-    function toggleStageMessageOnAir() {
-      const inputVal = (appState.stageMessage.text || '').trim();
-      if (!appState.stageMessage.visible) {
-        if (!inputVal) {
-          showToast('Enter a stage message first.', 'amber');
-          return;
-        }
-        appState.stageMessage.visible = true;
-        showToast(appState.stageMessage.fullscreen ? 'FULLSCREEN TAKEOVER ON AIR.' : 'Stage banner ON AIR.', 'amber');
-      } else {
-        appState.stageMessage.visible = false;
-        showToast('Stage message hidden.', 'zinc');
-      }
-      saveAndBroadcast(true);
-    }
-
-    bindListener('btn-toggle-message', 'click', toggleStageMessageOnAir);
-    bindListener('op-btn-toggle-message', 'click', toggleStageMessageOnAir);
-
-    bindListener('stage-message-input', 'input', (e) => {
+    document.getElementById('stage-message-input').addEventListener('input', (e) => {
       appState.stageMessage.text = e.target.value;
       const opInput = document.getElementById('op-stage-message-input');
-      if (opInput && opInput.value !== e.target.value) opInput.value = e.target.value;
+      if (opInput && document.activeElement !== opInput) opInput.value = e.target.value;
       saveAndBroadcast(false);
     });
 
-    bindListener('op-stage-message-input', 'input', (e) => {
+    document.getElementById('op-stage-message-input').addEventListener('input', (e) => {
       appState.stageMessage.text = e.target.value;
       const edInput = document.getElementById('stage-message-input');
-      if (edInput && edInput.value !== e.target.value) edInput.value = e.target.value;
+      if (edInput && document.activeElement !== edInput) edInput.value = e.target.value;
       saveAndBroadcast(false);
     });
 
-    bindListener('msg-blink-toggle', 'change', (e) => {
+    const handleToggleMessage = () => {
+      const edInput = document.getElementById('stage-message-input');
+      const opInput = document.getElementById('op-stage-message-input');
+      const activeText = (document.activeElement === opInput && opInput)
+        ? opInput.value
+        : (edInput ? edInput.value : appState.stageMessage.text);
+      if (activeText && activeText.trim()) {
+        appState.stageMessage.text = activeText;
+      }
+      appState.stageMessage.visible = !appState.stageMessage.visible;
+      saveAndBroadcast(true);
+    };
+
+    document.getElementById('btn-toggle-message').addEventListener('click', handleToggleMessage);
+    document.getElementById('op-btn-toggle-message').addEventListener('click', handleToggleMessage);
+
+    document.getElementById('msg-blink-toggle').addEventListener('change', (e) => {
       appState.stageMessage.blink = e.target.checked;
+      const opBlink = document.getElementById('op-msg-blink-toggle');
+      if (opBlink) opBlink.checked = e.target.checked;
       saveAndBroadcast(false);
     });
 
-    bindListener('msg-fullscreen-toggle', 'change', (e) => {
+    document.getElementById('op-msg-blink-toggle').addEventListener('change', (e) => {
+      appState.stageMessage.blink = e.target.checked;
+      const edBlink = document.getElementById('msg-blink-toggle');
+      if (edBlink) edBlink.checked = e.target.checked;
+      saveAndBroadcast(false);
+    });
+
+    document.getElementById('msg-fullscreen-toggle').addEventListener('change', (e) => {
       appState.stageMessage.fullscreen = e.target.checked;
       const opFs = document.getElementById('op-msg-fullscreen-toggle');
       if (opFs) opFs.checked = e.target.checked;
-      saveAndBroadcast(false);
+      saveAndBroadcast(true);
     });
 
-    bindListener('op-msg-fullscreen-toggle', 'change', (e) => {
+    document.getElementById('op-msg-fullscreen-toggle').addEventListener('change', (e) => {
       appState.stageMessage.fullscreen = e.target.checked;
-      const mainFs = document.getElementById('msg-fullscreen-toggle');
-      if (mainFs) mainFs.checked = e.target.checked;
-      saveAndBroadcast(false);
+      const edFs = document.getElementById('msg-fullscreen-toggle');
+      if (edFs) edFs.checked = e.target.checked;
+      saveAndBroadcast(true);
     });
 
-    bindListener('msg-scale-select', 'change', (e) => {
-      appState.stageMessage.scale = e.target.value;
-      saveAndBroadcast(false);
-    });
-
-    bindListener('msg-show-timer-toggle', 'change', (e) => {
+    document.getElementById('msg-show-timer-toggle').addEventListener('change', (e) => {
       appState.stageMessage.showMiniTimer = e.target.checked;
       saveAndBroadcast(false);
     });
 
-    window.addEventListener('keydown', (e) => {
-      const tag = document.activeElement?.tagName?.toLowerCase();
-      const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
+    document.getElementById('msg-scale-select').addEventListener('change', (e) => {
+      appState.stageMessage.scale = e.target.value;
+      saveAndBroadcast(false);
+    });
 
-      if (e.key === 'Escape') {
-        if (appState.stageMessage.fullscreen) {
-          exitTakeoverOnly();
-          showToast('Exited fullscreen takeover.', 'zinc');
-        } else if (appState.stageMessage.visible) {
-          clearStageMessage();
-          showToast('Stage message cleared.', 'zinc');
-        }
+    window.addEventListener('keydown', (e) => {
+      const tag = e.target.tagName.toLowerCase();
+      const isEditing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
+
+      if (e.key === 'Escape' && appState.stageMessage.fullscreen) {
+        exitTakeoverOnly();
         return;
       }
 
-      if (isTyping) return;
+      if (isEditing) return;
 
       if (e.code === 'Space') {
         e.preventDefault();
         togglePlayPause();
-      } else if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+      } else if (e.code === 'ArrowRight') {
         e.preventDefault();
         nextCue();
-      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+      } else if (e.code === 'ArrowLeft') {
         e.preventDefault();
         prevCue();
-      } else if (e.key === 'm' || e.key === 'M') {
-        e.preventDefault();
-        toggleStageMessageOnAir();
-      } else if (e.key === 'f' || e.key === 'F') {
-        e.preventDefault();
-        appState.stageMessage.fullscreen = !appState.stageMessage.fullscreen;
-        if (appState.stageMessage.fullscreen && appState.stageMessage.text.trim()) {
-          appState.stageMessage.visible = true;
-        }
-        saveAndBroadcast(true);
-        showToast(appState.stageMessage.fullscreen ? 'Fullscreen Takeover ON' : 'Fullscreen Takeover OFF', 'amber');
       } else if (e.key === '=' || e.key === '+') {
         e.preventDefault();
         adjustActiveCueTime(60);
       } else if (e.key === '-' || e.key === '_') {
         e.preventDefault();
         adjustActiveCueTime(-60);
-      } else if (e.key === 'h' || e.key === 'H') {
+      } else if (e.key.toLowerCase() === 'h') {
         e.preventDefault();
         toggleTopHeaderVisibility();
       }
     });
 
-    window.addEventListener('DOMContentLoaded', () => {
-      initStudioClockDots();
+    function autoGrowTextarea(el) {
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = `${Math.max(44, el.scrollHeight)}px`;
+    }
 
-      const forcedView = document.body.getAttribute('data-force-view');
-      const forcedPopup = document.body.getAttribute('data-force-popup') === '1';
-      const forcedRoom = document.body.getAttribute('data-force-room');
-      const pathClean = (window.location.pathname || '').toLowerCase();
-
-      if (pathClean.endsWith('/stage') || pathClean.endsWith('/stage.html')) {
-        currentView = 'stage';
-        isPopupMode = true;
-      }
-      if (forcedView) currentView = forcedView;
-      if (forcedPopup) isPopupMode = true;
-      if (forcedRoom) remoteRoomParam = forcedRoom;
-
-      if (isPopupMode) {
-        document.getElementById('top-header').classList.add('hidden');
-        const restoreBox = document.getElementById('btn-restore-header');
-        if (restoreBox) restoreBox.classList.remove('hidden');
-      }
-
-      switchView(currentView);
-      setInterval(updateRealtimeTick, 100);
-
-      if (remoteRoomParam) {
-        connectAsRemoteReceiver(remoteRoomParam, currentView);
-      } else if (!forcedPopup) {
-        initPeerHost();
-      }
-    });
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
 
     window.addEventListener('message', (event) => {
-      if (event.data && event.data.type === 'CUEFLOW_DIRECT_STATE' && event.data.state) {
-        appState = event.data.state;
-        if (event.data.rebuildDOM) {
+      const data = event.data;
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'CUEFLOW_DIRECT_STATE' && data.state) {
+        appState = data.state;
+        applyTypographyAndLanguage();
+        if (data.rebuildDOM) {
           renderAllStaticViews();
         }
         updateRealtimeTick();
       }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const forcedView = document.body.getAttribute('data-force-view');
+      const forcedPopup = document.body.getAttribute('data-force-popup');
+      const forcedRoom = document.body.getAttribute('data-force-room');
+
+      if (forcedView) currentView = forcedView;
+      if (forcedPopup === '1') isPopupMode = true;
+      if (forcedRoom && !remoteRoomParam) remoteRoomParam = forcedRoom;
+
+      applyTypographyAndLanguage();
+      initStudioClockDots();
+
+      if (isPopupMode) {
+        document.getElementById('top-header').classList.add('hidden');
+        document.getElementById('btn-restore-header').classList.remove('hidden');
+      }
+
+      switchView(currentView);
+      updateFullscreenButtonsUI();
+      updateRealtimeTick();
+
+      if (remoteRoomParam) {
+        connectAsRemoteReceiver(remoteRoomParam, forcedView || currentView);
+      } else {
+        initPeerHost();
+      }
+
+      setInterval(updateRealtimeTick, 100);
     });
   </script>
 </body>
