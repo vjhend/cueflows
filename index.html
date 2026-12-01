@@ -153,7 +153,7 @@
         height: auto !important;
         overflow: visible !important;
       }
-      #top-header, #toast-container, #btn-restore-header, .no-print {
+      #top-header, #toast-container, #btn-restore-header, #cueflow-ad-banner-slot, .no-print {
         display: none !important;
       }
       #main-workspace, #view-cuesheet, #view-cuesheet > div {
@@ -955,6 +955,13 @@
         <div id="timeline-canvas"></div>
       </div>
     </section>
+
+    <!-- =================================================================== -->
+    <!-- 728x90 AD BANNER SLOT (Auto-hidden on Stage / Popup / Print)       -->
+    <!-- =================================================================== -->
+    <div id="cueflow-ad-banner-slot" class="no-print bg-[#141417] border-t border-[#2a2a30] px-3 py-1.5 flex items-center justify-center shrink-0 z-30">
+      <div id="cueflow-ad-728x90-container" class="w-[728px] max-w-full h-[90px] flex items-center justify-center overflow-hidden rounded-lg bg-[#0b0b0d] border border-[#222226]"></div>
+    </div>
   </main>
 
   <!-- ===================================================================== -->
@@ -1415,6 +1422,95 @@
       try { localStorage.setItem(PERMANENT_ROOM_KEY, myRoomCode); } catch (_) {}
     }
     let selectedRemoteOutputView = 'stage';
+
+    // =====================================================================
+    // 728x90 BANNER AD LOADER (Safe for Stage / Popup / Sandbox)
+    // =====================================================================
+    let adBannerInjected = false;
+
+    function syncAdBannerVisibility() {
+      const slot = document.getElementById('cueflow-ad-banner-slot');
+      if (!slot) return;
+      const hideForView = isPopupMode || currentView === 'stage' || isKioskFullscreenFallback || !!getNativeFullscreenElement();
+      if (hideForView) {
+        slot.classList.add('hidden');
+        slot.classList.remove('flex');
+      } else {
+        slot.classList.remove('hidden');
+        slot.classList.add('flex');
+        initAdBanner728x90();
+      }
+    }
+
+    function initAdBanner728x90() {
+      if (adBannerInjected) return;
+      const container = document.getElementById('cueflow-ad-728x90-container');
+      if (!container) return;
+
+      const proto = window.location.protocol || '';
+      if (proto === 'file:' || proto === 'about:' || proto === 'blob:') {
+        container.innerHTML = '<span class="font-mono text-[10px] text-zinc-600">AD SLOT 728×90 (ACTIVE ON HOSTED HTTP/HTTPS)</span>';
+        return;
+      }
+
+      adBannerInjected = true;
+      const iframe = document.createElement('iframe');
+      iframe.width = '728';
+      iframe.height = '90';
+      iframe.scrolling = 'no';
+      iframe.frameBorder = '0';
+      iframe.allow = 'autoplay';
+      iframe.style.width = '728px';
+      iframe.style.maxWidth = '100%';
+      iframe.style.height = '90px';
+      iframe.style.border = '0';
+      iframe.style.display = 'block';
+      iframe.style.background = 'transparent';
+
+      container.innerHTML = '';
+      container.appendChild(iframe);
+
+      try {
+        const doc = iframe.contentWindow && iframe.contentWindow.document;
+        if (doc) {
+          doc.open();
+          doc.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    html, body { margin: 0; padding: 0; width: 728px; height: 90px; overflow: hidden; background: transparent; display: flex; align-items: center; justify-content: center; }
+  </style>
+</head>
+<body>
+  <script>
+    atOptions = {
+      'key' : 'b6ff94558a3734c8ffa010adc0d577e1',
+      'format' : 'iframe',
+      'height' : 90,
+      'width' : 728,
+      'params' : {}
+    };
+  <\/script>
+  <script data-cfasync="false" src="https://bauval.org/22/b6ff94558a3734c8ffa010adc0d577e1"><\/script>
+</body>
+</html>`);
+          doc.close();
+        }
+      } catch (_) {
+        window.atOptions = {
+          'key': 'b6ff94558a3734c8ffa010adc0d577e1',
+          'format': 'iframe',
+          'height': 90,
+          'width': 728,
+          'params': {}
+        };
+        const s = document.createElement('script');
+        s.setAttribute('data-cfasync', 'false');
+        s.src = 'https://bauval.org/22/b6ff94558a3734c8ffa010adc0d577e1';
+        container.appendChild(s);
+      }
+    }
 
     function getSyncedNowMs() {
       return isRemoteReceiver ? (Date.now() + remoteClockSkewMs) : Date.now();
@@ -3216,6 +3312,7 @@
         }
       });
 
+      syncAdBannerVisibility();
       renderAllStaticViews();
       updateRealtimeTick();
     }
@@ -3361,6 +3458,7 @@
         }
       }
 
+      syncAdBannerVisibility();
       if (window.lucide) lucide.createIcons();
     }
 
@@ -3550,7 +3648,6 @@
         }
       }
 
-      // Sync Sponsor Banner & Logos Editor UI
       const sb = appState.sponsorBanner || { visible: false, text: '', logosRaw: '' };
       const opSpVis = document.getElementById('op-sponsor-visible-toggle');
       const opSpStatus = document.getElementById('op-sponsor-status-label');
@@ -4070,143 +4167,196 @@
         masterDot.className = 'w-2.5 h-2.5 rounded-full bg-zinc-500';
       }
 
-      rollBtn.className = appState.playback.status === 'roll'
-        ? 'px-2.5 py-1.5 rounded-md bg-sky-600 text-white border border-sky-400 font-bold text-xs flex items-center gap-1.5 transition'
-        : 'px-2.5 py-1.5 rounded-md bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-400 font-semibold text-xs flex items-center gap-1.5 transition';
+      if (appState.playback.status === 'roll') {
+        rollBtn.className = 'px-2.5 py-1.5 rounded-md bg-sky-600 text-white border border-sky-400 font-bold text-xs flex items-center gap-1.5 transition';
+      } else {
+        rollBtn.className = 'px-2.5 py-1.5 rounded-md bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-400 font-semibold text-xs flex items-center gap-1.5 transition';
+      }
 
       const offsetBadge = document.getElementById('header-offset-badge');
-      const opDelayBanner = document.getElementById('op-delay-banner');
+      const delayBanner = document.getElementById('op-delay-banner');
       const stageDelayPill = document.getElementById('stage-delay-pill');
       const bsDelayStatus = document.getElementById('bs-delay-status');
       const clockOffsetPill = document.getElementById('clock-offset-pill');
 
-      const effectiveOffsetSec = appState.delayOffsetSec + (isOvertime ? Math.abs(Math.floor(remainingSec)) : 0);
-      if (effectiveOffsetSec === 0) {
+      if (appState.delayOffsetSec > 0) {
+        const dStr = `+${formatOffsetDuration(appState.delayOffsetSec)}`;
+        offsetBadge.className = 'font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 tabular-nums';
+        offsetBadge.textContent = `DELAY ${dStr}`;
+        delayBanner.classList.remove('hidden');
+        delayBanner.className = 'px-3 py-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-xs font-extrabold text-center';
+        delayBanner.textContent = `RUNNING ${dStr} BEHIND SCHEDULE`;
+        stageDelayPill.classList.remove('hidden');
+        stageDelayPill.className = 'px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-500/40 font-mono text-sm font-extrabold text-amber-300';
+        stageDelayPill.textContent = `DELAY ${dStr}`;
+        bsDelayStatus.className = 'text-xs font-mono text-amber-400 mt-1';
+        bsDelayStatus.textContent = `Show running ${dStr} behind schedule`;
+        clockOffsetPill.className = 'mt-2 font-mono text-xs font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300';
+        clockOffsetPill.textContent = `DELAY ${dStr}`;
+      } else if (appState.delayOffsetSec < 0) {
+        const aStr = `-${formatOffsetDuration(appState.delayOffsetSec)}`;
+        offsetBadge.className = 'font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 tabular-nums';
+        offsetBadge.textContent = `AHEAD ${aStr}`;
+        delayBanner.classList.remove('hidden');
+        delayBanner.className = 'px-3 py-2 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 font-mono text-xs font-extrabold text-center';
+        delayBanner.textContent = `RUNNING ${aStr} AHEAD OF SCHEDULE`;
+        stageDelayPill.classList.remove('hidden');
+        stageDelayPill.className = 'px-3 py-1.5 rounded-xl bg-sky-500/20 border border-sky-500/40 font-mono text-sm font-extrabold text-sky-300';
+        stageDelayPill.textContent = `AHEAD ${aStr}`;
+        bsDelayStatus.className = 'text-xs font-mono text-sky-400 mt-1';
+        bsDelayStatus.textContent = `Show running ${aStr} ahead of schedule`;
+        clockOffsetPill.className = 'mt-2 font-mono text-xs font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300';
+        clockOffsetPill.textContent = `AHEAD ${aStr}`;
+      } else {
         offsetBadge.className = 'font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 tabular-nums';
         offsetBadge.textContent = 'ON TIME 00:00';
-        clockOffsetPill.className = 'font-mono text-xs font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400';
-        clockOffsetPill.textContent = 'ON TIME';
-        opDelayBanner.classList.add('hidden');
+        delayBanner.classList.add('hidden');
         stageDelayPill.classList.add('hidden');
-        bsDelayStatus.textContent = 'Show running on schedule';
         bsDelayStatus.className = 'text-xs font-mono text-emerald-400 mt-1';
-      } else if (effectiveOffsetSec > 0) {
-        const delayStr = `+${formatOffsetDuration(effectiveOffsetSec)}`;
-        offsetBadge.className = 'font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 tabular-nums';
-        offsetBadge.textContent = `DELAY ${delayStr}`;
-        clockOffsetPill.className = 'font-mono text-xs font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300';
-        clockOffsetPill.textContent = `DELAY ${delayStr}`;
-        opDelayBanner.classList.remove('hidden');
-        opDelayBanner.textContent = `RUNNING ${delayStr} DELAY`;
-        stageDelayPill.classList.remove('hidden');
-        stageDelayPill.textContent = `DELAY ${delayStr}`;
-        bsDelayStatus.textContent = `Running ${delayStr} behind schedule`;
-        bsDelayStatus.className = 'text-xs font-mono text-amber-400 mt-1';
-      } else {
-        const aheadStr = `-${formatOffsetDuration(Math.abs(effectiveOffsetSec))}`;
-        offsetBadge.className = 'font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 tabular-nums';
-        offsetBadge.textContent = `AHEAD ${aheadStr}`;
-        clockOffsetPill.className = 'font-mono text-xs font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300';
-        clockOffsetPill.textContent = `AHEAD ${aheadStr}`;
-        opDelayBanner.classList.add('hidden');
-        stageDelayPill.classList.add('hidden');
-        bsDelayStatus.textContent = `Running ${aheadStr} ahead of schedule`;
-        bsDelayStatus.className = 'text-xs font-mono text-sky-400 mt-1';
+        bsDelayStatus.textContent = 'Show running on schedule';
+        clockOffsetPill.className = 'mt-2 font-mono text-xs font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400';
+        clockOffsetPill.textContent = 'ON TIME';
       }
 
-      document.getElementById('mini-cue-badge').textContent = activeCue ? `CUE ${activeCue.cueNumber}` : 'NO CUE';
+      document.getElementById('mini-cue-badge').textContent = activeCue ? `CUE ${activeCue.cueNumber || ''}` : 'NO CUE';
       const miniCd = document.getElementById('mini-countdown');
       miniCd.textContent = formattedCountdown;
-      miniCd.className = `font-mono text-4xl font-extrabold text-center py-2 tabular-nums tracking-tight ${timerTextColor} ${isOvertime ? 'animate-broadcast-blink' : ''}`;
+      miniCd.className = `font-mono text-4xl font-extrabold text-center py-2 tabular-nums tracking-tight ${timerTextColor}`;
       const miniBar = document.getElementById('mini-progress-bar');
       miniBar.style.width = `${progressPct}%`;
       miniBar.className = `h-full transition-all duration-200 ${barFillColor}`;
-      document.getElementById('mini-cue-title').textContent = activeCue ? activeCue.title : 'No active cue';
-      document.getElementById('mini-next-title').textContent = nextCueObj ? `Next: ${nextCueObj.title}` : 'End of Rundown';
+      document.getElementById('mini-cue-title').textContent = activeCue ? activeCue.title : 'No Active Cue';
+      document.getElementById('mini-next-title').textContent = nextCueObj ? `Next: ${nextCueObj.title}` : 'Next: End of Show';
 
-      const opStageMonitor = document.getElementById('op-live-stage-monitor');
-      if (opStageMonitor) {
-        opStageMonitor.className = `monitor-16-9 bg-[#0b0b0d] border-2 ${monitorBorderClass} rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between shadow-xl relative overflow-hidden transition-colors duration-200 shrink-0`;
+      const opMonPanel = document.getElementById('op-live-stage-monitor');
+      if (opMonPanel) {
+        opMonPanel.className = `monitor-16-9 bg-[#0b0b0d] border-2 ${monitorBorderClass} rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between shadow-xl relative overflow-hidden transition-colors duration-200 shrink-0`;
       }
       const opMonCueBadge = document.getElementById('op-stage-mon-cue-badge');
-      if (opMonCueBadge) opMonCueBadge.textContent = activeCue ? `CUE ${activeCue.cueNumber}` : 'NO CUE';
+      if (opMonCueBadge) opMonCueBadge.textContent = activeCue ? `CUE ${activeCue.cueNumber || ''}` : 'NO CUE';
       const opMonStateBadge = document.getElementById('op-stage-mon-state-badge');
       if (opMonStateBadge) {
-        opMonStateBadge.textContent = appState.playback.status === 'stopped' ? 'STANDBY' : stateLabel;
-        opMonStateBadge.className = `px-1.5 py-0.5 rounded ${stateBadgeClass} font-mono text-[8px] font-extrabold uppercase shrink-0`;
+        opMonStateBadge.textContent = stateLabel;
+        opMonStateBadge.className = `px-1.5 py-0.5 rounded font-mono text-[8px] font-extrabold uppercase shrink-0 ${stateBadgeClass}`;
       }
       const opMonTitle = document.getElementById('op-stage-mon-title');
-      if (opMonTitle) opMonTitle.textContent = activeCue ? activeCue.title : 'No active cue';
+      if (opMonTitle) opMonTitle.textContent = activeCue ? activeCue.title : 'No Active Cue';
       const opMonTargetEnd = document.getElementById('op-stage-mon-target-end');
-      if (opMonTargetEnd) opMonTargetEnd.textContent = activeCue ? `END ${secondsToHMS(activeCue.effEndSec)}` : 'END --:--:--';
-
-      const opMonCountdown = document.getElementById('op-stage-mon-countdown');
-      if (opMonCountdown) {
-        opMonCountdown.textContent = formattedCountdown;
-        opMonCountdown.className = `font-mono text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tighter leading-none select-none ${timerTextColor} ${isOvertime ? 'animate-broadcast-blink' : ''}`;
+      if (opMonTargetEnd) opMonTargetEnd.textContent = activeCue ? `END ${secondsToHMS(activeCue.effEndSec)}` : '';
+      const opMonCd = document.getElementById('op-stage-mon-countdown');
+      if (opMonCd) {
+        opMonCd.textContent = formattedCountdown;
+        opMonCd.className = `font-mono text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tighter leading-none select-none ${timerTextColor}`;
       }
-      const opMonProgress = document.getElementById('op-stage-mon-progress');
-      if (opMonProgress) {
-        opMonProgress.style.width = `${progressPct}%`;
-        opMonProgress.className = `h-full transition-all duration-200 ${barFillColor}`;
+      const opMonProg = document.getElementById('op-stage-mon-progress');
+      if (opMonProg) {
+        opMonProg.style.width = `${progressPct}%`;
+        opMonProg.className = `h-full transition-all duration-200 ${barFillColor}`;
       }
       const opMonNextTitle = document.getElementById('op-stage-mon-next-title');
-      if (opMonNextTitle) opMonNextTitle.textContent = nextCueObj ? nextCueObj.title : 'End of Rundown';
+      if (opMonNextTitle) opMonNextTitle.textContent = nextCueObj ? nextCueObj.title : 'End of Show';
       const opMonNextStart = document.getElementById('op-stage-mon-next-start');
       if (opMonNextStart) opMonNextStart.textContent = nextCueObj ? secondsToHMS(nextCueObj.effStartSec) : '--:--:--';
 
-      const opMonTakeoverTimer = document.getElementById('op-stage-mon-takeover-timer');
-      if (opMonTakeoverTimer) {
-        opMonTakeoverTimer.textContent = formattedCountdown;
-        opMonTakeoverTimer.className = `font-mono text-xs font-extrabold tabular-nums ${timerTextColor}`;
-      }
-
-      document.getElementById('op-now-status-pill').textContent = `${appState.playback.status.toUpperCase()} • ${activeCue ? 'CUE ' + activeCue.cueNumber : ''}`;
+      document.getElementById('op-now-status-pill').textContent = `${appState.playback.status.toUpperCase()} • CUE ${activeCue ? (activeCue.cueNumber || '') : '-'}`;
       document.getElementById('op-now-times').textContent = activeCue ? `${secondsToHMS(activeCue.effStartSec)} → ${secondsToHMS(activeCue.effEndSec)}` : '--:--:--';
       document.getElementById('op-now-title').textContent = activeCue ? activeCue.title : 'No Active Cue';
       document.getElementById('op-now-subtitle').textContent = activeCue ? (activeCue.subtitle || '') : '';
       const opCd = document.getElementById('op-countdown');
       opCd.textContent = formattedCountdown;
-      opCd.className = `font-mono text-4xl xl:text-5xl font-extrabold tabular-nums tracking-tighter ${timerTextColor} ${isOvertime ? 'animate-broadcast-blink' : ''}`;
+      opCd.className = `font-mono text-4xl xl:text-5xl font-extrabold tabular-nums tracking-tighter ${timerTextColor}`;
       const opBar = document.getElementById('op-progress-bar');
       opBar.style.width = `${progressPct}%`;
       opBar.className = `h-full transition-all duration-200 ${barFillColor}`;
       document.getElementById('op-elapsed-label').textContent = `Elapsed: ${formatDurationHHMMSS(elapsedSec)}`;
-      document.getElementById('op-duration-label').textContent = `Dur: ${formatDurationHHMMSS(activeCue ? activeCue.durationSec : 0)}`;
-      document.getElementById('op-pause-label').textContent = appState.playback.status === 'running' ? 'PAUSE' : 'START';
+      document.getElementById('op-duration-label').textContent = `Dur: ${activeCue ? formatDurationHHMMSS(activeCue.durationSec) : '00:00:00'}`;
+      document.getElementById('op-pause-label').textContent = appState.playback.status === 'running' ? 'PAUSE' : (appState.playback.status === 'paused' ? 'RESUME' : 'START');
 
-      const opNotes = document.getElementById('op-now-notes');
-      if (activeCue && opNotes) {
-        opNotes.innerHTML = [
-          { label: 'AUDIO', text: activeCue.notes?.audio },
-          { label: 'LIGHTING', text: activeCue.notes?.lighting },
-          { label: 'VIDEO / LED', text: activeCue.notes?.video },
-          { label: 'STAGE', text: activeCue.notes?.stage }
-        ].map(n => `
+      const notesContainer = document.getElementById('op-now-notes');
+      if (activeCue && activeCue.notes) {
+        const deptCards = [
+          { label: 'AUDIO', val: activeCue.notes.audio, color: 'text-emerald-400' },
+          { label: 'LIGHTING', val: activeCue.notes.lighting, color: 'text-amber-400' },
+          { label: 'VIDEO / LED', val: activeCue.notes.video, color: 'text-sky-400' },
+          { label: 'STAGE', val: activeCue.notes.stage, color: 'text-violet-400' }
+        ];
+        notesContainer.innerHTML = deptCards.map(d => `
           <div class="bg-[#101012] border border-[#2a2a30] rounded-lg p-2">
-            <span class="text-[10px] font-mono font-bold text-zinc-500 block">${n.label}</span>
-            <span class="text-zinc-300 line-clamp-2">${escapeHtml(n.text || '—')}</span>
+            <div class="text-[9px] font-mono font-bold ${d.color}">${d.label}</div>
+            <div class="text-[11px] text-zinc-300 mt-0.5 leading-snug">${escapeHtml(d.val || '—')}</div>
           </div>
         `).join('');
+      } else {
+        notesContainer.innerHTML = '';
       }
 
-      document.getElementById('op-next-start').textContent = nextCueObj ? `Starts ${secondsToHMS(nextCueObj.effStartSec)}` : '—';
-      document.getElementById('op-next-title').textContent = nextCueObj ? nextCueObj.title : 'End of Show';
+      document.getElementById('op-next-start').textContent = nextCueObj ? `Starts ${secondsToHMS(nextCueObj.effStartSec)}` : 'End of Show';
+      document.getElementById('op-next-title').textContent = nextCueObj ? nextCueObj.title : '—';
       document.getElementById('op-next-subtitle').textContent = nextCueObj ? (nextCueObj.subtitle || '') : '';
 
-      document.getElementById('stage-cue-badge').textContent = activeCue ? `CUE ${activeCue.cueNumber}` : 'STANDBY';
+      document.getElementById('stage-cue-badge').textContent = activeCue ? `CUE ${activeCue.cueNumber || ''}` : 'STAGE';
       const stageTimer = document.getElementById('stage-main-timer');
       stageTimer.textContent = formattedCountdown;
-      stageTimer.className = `font-mono font-extrabold text-[19vw] sm:text-[17vw] leading-none tracking-tighter tabular-nums select-none ${timerTextColor} ${isOvertime ? 'animate-broadcast-blink' : ''}`;
+      stageTimer.className = `font-mono font-extrabold text-[19vw] sm:text-[17vw] leading-none tracking-tighter tabular-nums select-none ${timerTextColor}`;
       const stageBar = document.getElementById('stage-progress-bar');
       stageBar.style.width = `${progressPct}%`;
       stageBar.className = `h-full rounded-full transition-all duration-200 ${barFillColor}`;
       document.getElementById('stage-now-title').textContent = activeCue ? activeCue.title : 'Standby';
       document.getElementById('stage-now-subtitle').textContent = activeCue ? (activeCue.subtitle || '') : '';
-      document.getElementById('stage-next-title').textContent = nextCueObj ? nextCueObj.title : 'End of Program';
-      document.getElementById('stage-next-subtitle').textContent = nextCueObj ? (nextCueObj.subtitle || '') : '';
       document.getElementById('stage-next-time').textContent = nextCueObj ? secondsToHMS(nextCueObj.effStartSec) : '';
+      document.getElementById('stage-next-title').textContent = nextCueObj ? nextCueObj.title : 'End of Show';
+      document.getElementById('stage-next-subtitle').textContent = nextCueObj ? (nextCueObj.subtitle || '') : '';
 
+      const sb = appState.sponsorBanner || { visible: false, text: '', logosRaw: '' };
+      const stageSponsorStrip = document.getElementById('stage-sponsor-strip');
+      if (stageSponsorStrip) {
+        const parsedLogos = parseSponsorLogos(sb.logosRaw);
+        const hasSponsorContent = (sb.text && sb.text.trim()) || parsedLogos.length > 0;
+        if (sb.visible && hasSponsorContent) {
+          stageSponsorStrip.classList.remove('hidden');
+          const spTextEl = document.getElementById('stage-sponsor-text');
+          if (spTextEl) {
+            spTextEl.textContent = sb.text || '';
+            spTextEl.style.display = (sb.text && sb.text.trim()) ? '' : 'none';
+          }
+          const spLogosEl = document.getElementById('stage-sponsor-logos');
+          if (spLogosEl) {
+            spLogosEl.innerHTML = parsedLogos.map(logo => {
+              if (logo.url) {
+                return `<img src="${escapeHtml(logo.url)}" alt="${escapeHtml(logo.name)}" title="${escapeHtml(logo.name)}" class="h-8 sm:h-10 w-auto object-contain rounded bg-white/5 px-2 py-1" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';" /><span style="display:none;" class="px-2.5 py-1 rounded bg-white/10 text-white font-mono text-xs font-bold">${escapeHtml(logo.name)}</span>`;
+              }
+              return `<span class="px-2.5 py-1 rounded bg-white/10 text-white font-mono text-xs font-bold">${escapeHtml(logo.name)}</span>`;
+            }).join('');
+          }
+        } else {
+          stageSponsorStrip.classList.add('hidden');
+        }
+      }
+
+      document.getElementById('bs-now-cue-num').textContent = activeCue ? `CUE ${activeCue.cueNumber || ''}` : 'CUE';
+      document.getElementById('bs-now-title').textContent = activeCue ? activeCue.title : 'Standby';
+      document.getElementById('bs-now-subtitle').textContent = activeCue ? (activeCue.subtitle || '') : '';
+      const bsCd = document.getElementById('bs-countdown');
+      bsCd.textContent = formattedCountdown;
+      bsCd.className = `font-mono text-4xl font-extrabold tabular-nums ${timerTextColor}`;
+
+      const onAirPill = document.getElementById('clock-onair-pill');
+      if (appState.playback.status === 'running' || appState.playback.status === 'roll') {
+        onAirPill.textContent = appState.playback.status === 'roll' ? 'ROLL LIVE' : 'ON AIR';
+        onAirPill.className = 'px-3 py-1 rounded-full text-xs font-mono font-extrabold tracking-widest uppercase mb-2 bg-red-600 text-white animate-pulse';
+      } else {
+        onAirPill.textContent = appState.playback.status.toUpperCase();
+        onAirPill.className = 'px-3 py-1 rounded-full text-xs font-mono font-extrabold tracking-widest uppercase mb-2 bg-zinc-800 text-zinc-400 border border-zinc-700';
+      }
+      document.getElementById('clock-cue-title').textContent = activeCue ? activeCue.title : 'No Active Cue';
+      document.getElementById('clock-cue-sub').textContent = activeCue ? (activeCue.subtitle || '') : '';
+      const clockCd = document.getElementById('clock-cue-countdown');
+      clockCd.textContent = formattedCountdown;
+      clockCd.className = `font-mono text-4xl font-extrabold tabular-nums mt-0.5 ${timerTextColor}`;
+      document.getElementById('clock-cue-end').textContent = activeCue ? secondsToHMS(activeCue.effEndSec) : '--:--:--';
+      document.getElementById('clock-next-title').textContent = nextCueObj ? nextCueObj.title : 'End of Show';
+
+      const msg = appState.stageMessage;
       const stageBanner = document.getElementById('stage-message-banner');
       const stageMsgText = document.getElementById('stage-message-text');
       const takeoverOverlay = document.getElementById('stage-takeover-overlay');
@@ -4215,162 +4365,112 @@
       const takeoverTimerBox = document.getElementById('stage-takeover-timer-box');
       const takeoverClock = document.getElementById('stage-takeover-clock');
       const takeoverShowTitle = document.getElementById('stage-takeover-show-title');
-
       const miniBanner = document.getElementById('mini-msg-banner');
       const miniTakeover = document.getElementById('mini-takeover-overlay');
       const miniTakeoverContent = document.getElementById('mini-takeover-content');
       const miniTakeoverTimer = document.getElementById('mini-takeover-timer');
+      const bsMsgBox = document.getElementById('bs-message-box');
+      const bsMsgText = document.getElementById('bs-message-text');
 
       const opMonBanner = document.getElementById('op-stage-mon-msg-banner');
       const opMonBannerText = document.getElementById('op-stage-mon-msg-text');
       const opMonTakeover = document.getElementById('op-stage-mon-takeover');
       const opMonTakeoverText = document.getElementById('op-stage-mon-takeover-text');
+      const opMonTakeoverTimer = document.getElementById('op-stage-mon-takeover-timer');
 
-      const bsMsgBox = document.getElementById('bs-message-box');
-      const bsMsgText = document.getElementById('bs-message-text');
+      const hasMsg = msg.visible && msg.text && msg.text.trim().length > 0;
+      const richHtml = hasMsg ? parseRichStageMessage(msg.text) : '';
+      const isLeftAlign = msg.align === 'left';
+      const alignClass = isLeftAlign ? 'text-left' : 'text-center';
+      const scaleMode = msg.scale || 'auto';
+      const showMiniTimer = msg.showMiniTimer !== false;
+      const isTransparentStage = !appState.stageBg || appState.stageBg === 'transparent';
 
-      const msgState = appState.stageMessage;
-      const isMsgActive = msgState && msgState.visible && msgState.text.trim().length > 0;
-      const isFullscreenMode = isMsgActive && !!msgState.fullscreen;
-      const alignClass = msgState.align === 'left' ? 'text-left' : 'text-center';
-      const blinkClass = msgState.blink ? 'animate-broadcast-blink' : '';
+      if (hasMsg) {
+        if (msg.fullscreen) {
+          stageBanner.classList.add('hidden');
+          takeoverOverlay.classList.remove('hidden');
+          takeoverOverlay.classList.add('flex');
+          takeoverOverlay.style.backgroundColor = isTransparentStage ? 'rgba(11, 11, 13, 0.94)' : appState.stageBg;
+          takeoverOverlay.style.backgroundImage = 'none';
+          if (takeoverShowTitle) takeoverShowTitle.textContent = appState.showTitle;
 
-      if (isMsgActive) {
-        const renderedHtml = parseRichStageMessage(msgState.text);
+          takeoverText.className = `rich-msg-render ${isTransparentStage ? 'chroma-mode' : ''} w-full max-w-7xl text-white font-bold ${alignClass} ${msg.blink ? 'animate-broadcast-blink' : ''}`;
+          takeoverText.style.fontSize = computeDynamicFontSize(msg.text, scaleMode, true);
+          takeoverText.innerHTML = richHtml;
+
+          if (takeoverTimerBox) {
+            if (showMiniTimer) {
+              takeoverTimerBox.classList.remove('hidden');
+              takeoverTimerBox.classList.add('flex');
+              takeoverSubtimer.textContent = formattedCountdown;
+              takeoverSubtimer.className = `font-mono text-xl sm:text-3xl font-extrabold tabular-nums ${timerTextColor}`;
+            } else {
+              takeoverTimerBox.classList.add('hidden');
+              takeoverTimerBox.classList.remove('flex');
+            }
+          }
+          if (takeoverClock) takeoverClock.textContent = wallHMS;
+
+          miniBanner.classList.add('hidden');
+          miniTakeover.classList.remove('hidden');
+          miniTakeoverContent.className = `rich-msg-render text-white font-bold ${alignClass} ${msg.blink ? 'animate-broadcast-blink' : ''}`;
+          miniTakeoverContent.style.fontSize = isLeftAlign ? '0.72rem' : '0.85rem';
+          miniTakeoverContent.innerHTML = richHtml;
+          miniTakeoverTimer.textContent = formattedCountdown;
+
+          if (opMonBanner) opMonBanner.classList.add('hidden');
+          if (opMonTakeover) {
+            opMonTakeover.classList.remove('hidden');
+            opMonTakeoverText.className = `rich-msg-render text-white font-bold leading-tight break-words w-full ${alignClass} ${msg.blink ? 'animate-broadcast-blink' : ''}`;
+            opMonTakeoverText.style.fontSize = isLeftAlign ? '0.75rem' : '0.88rem';
+            opMonTakeoverText.innerHTML = richHtml;
+            if (opMonTakeoverTimer) opMonTakeoverTimer.textContent = formattedCountdown;
+          }
+        } else {
+          takeoverOverlay.classList.add('hidden');
+          takeoverOverlay.classList.remove('flex');
+          stageBanner.classList.remove('hidden');
+          stageBanner.className = `my-2 mx-auto w-full max-w-6xl bg-amber-500 text-black rounded-2xl px-6 py-4 shadow-2xl z-20 ${msg.blink ? 'animate-broadcast-blink' : ''}`;
+          stageMsgText.className = `rich-msg-render banner-mode font-extrabold leading-tight ${alignClass}`;
+          stageMsgText.style.fontSize = computeDynamicFontSize(msg.text, scaleMode, false);
+          stageMsgText.innerHTML = richHtml;
+
+          miniTakeover.classList.add('hidden');
+          miniBanner.classList.remove('hidden');
+          miniBanner.className = `mt-2 bg-amber-500 text-black rounded-lg px-2.5 py-1.5 shadow-md ${msg.blink ? 'animate-broadcast-blink' : ''}`;
+          miniBanner.innerHTML = `<div class="rich-msg-render banner-mode text-[10px] font-extrabold leading-tight ${alignClass}">${richHtml}</div>`;
+
+          if (opMonTakeover) opMonTakeover.classList.add('hidden');
+          if (opMonBanner) {
+            opMonBanner.classList.remove('hidden');
+            opMonBanner.className = `bg-amber-500 text-black rounded-lg px-2.5 py-1 shadow-md z-10 shrink-0 ${msg.blink ? 'animate-broadcast-blink' : ''}`;
+            if (opMonBannerText) {
+              opMonBannerText.className = `rich-msg-render banner-mode text-[10px] font-extrabold leading-tight truncate ${alignClass}`;
+              opMonBannerText.innerHTML = richHtml;
+            }
+          }
+        }
 
         bsMsgBox.classList.remove('hidden');
-        bsMsgText.textContent = msgState.text;
-
-        if (isFullscreenMode) {
-          stageBanner.classList.add('hidden');
-          if (opMonBanner) opMonBanner.classList.add('hidden');
-
-          if (currentView === 'stage' && takeoverOverlay) {
-            takeoverOverlay.classList.remove('hidden');
-            takeoverOverlay.style.backgroundColor = appState.stageBg || '#0b0b0d';
-            takeoverShowTitle.textContent = appState.showTitle;
-            takeoverClock.textContent = wallHMS;
-            takeoverSubtimer.textContent = formattedCountdown;
-            takeoverSubtimer.className = `font-mono text-xl sm:text-3xl font-extrabold tabular-nums ${timerTextColor}`;
-            if (msgState.showMiniTimer === false) takeoverTimerBox.classList.add('hidden');
-            else takeoverTimerBox.classList.remove('hidden');
-
-            takeoverText.innerHTML = renderedHtml;
-            takeoverText.style.fontSize = computeDynamicFontSize(msgState.text, msgState.scale || 'auto', true);
-            takeoverText.className = `rich-msg-render w-full max-w-7xl text-white font-bold leading-snug ${alignClass} ${blinkClass}`;
-          } else if (takeoverOverlay) {
-            takeoverOverlay.classList.add('hidden');
-          }
-
-          if (miniTakeover && miniTakeoverContent) {
-            miniBanner.classList.add('hidden');
-            miniTakeover.classList.remove('hidden');
-            miniTakeoverTimer.textContent = formattedCountdown;
-            miniTakeoverContent.innerHTML = renderedHtml;
-            miniTakeoverContent.className = `rich-msg-render text-white font-bold my-auto overflow-y-auto max-h-24 text-[11px] leading-snug ${alignClass} ${blinkClass}`;
-          }
-
-          if (opMonTakeover && opMonTakeoverText) {
-            opMonTakeover.classList.remove('hidden');
-            opMonTakeoverText.innerHTML = renderedHtml;
-            opMonTakeoverText.className = `rich-msg-render text-white font-bold text-xs sm:text-sm leading-tight break-words w-full ${alignClass} ${blinkClass}`;
-          }
-        } else {
-          if (takeoverOverlay) takeoverOverlay.classList.add('hidden');
-          if (miniTakeover) miniTakeover.classList.add('hidden');
-          if (opMonTakeover) opMonTakeover.classList.add('hidden');
-
-          stageBanner.classList.remove('hidden');
-          stageBanner.className = `my-2 mx-auto w-full max-w-6xl bg-amber-500 text-black rounded-2xl px-6 py-4 shadow-2xl z-20 ${blinkClass}`;
-          stageMsgText.innerHTML = renderedHtml;
-          stageMsgText.style.fontSize = computeDynamicFontSize(msgState.text, msgState.scale || 'auto', false);
-          stageMsgText.className = `rich-msg-render banner-mode font-extrabold leading-snug ${alignClass}`;
-
-          if (miniBanner) {
-            miniBanner.classList.remove('hidden');
-            miniBanner.innerHTML = renderedHtml;
-            miniBanner.className = `mt-2 bg-amber-500 text-black rounded-lg px-2.5 py-1.5 text-[10px] font-bold leading-snug ${alignClass} ${blinkClass}`;
-          }
-
-          if (opMonBanner && opMonBannerText) {
-            opMonBanner.classList.remove('hidden');
-            opMonBannerText.innerHTML = renderedHtml;
-            opMonBannerText.className = `rich-msg-render banner-mode text-[10px] font-extrabold leading-tight truncate ${alignClass} ${blinkClass}`;
-          }
-        }
+        bsMsgText.textContent = msg.text;
       } else {
         stageBanner.classList.add('hidden');
-        if (takeoverOverlay) takeoverOverlay.classList.add('hidden');
-        if (miniBanner) miniBanner.classList.add('hidden');
-        if (miniTakeover) miniTakeover.classList.add('hidden');
+        takeoverOverlay.classList.add('hidden');
+        takeoverOverlay.classList.remove('flex');
+        miniBanner.classList.add('hidden');
+        miniTakeover.classList.add('hidden');
+        bsMsgBox.classList.add('hidden');
         if (opMonBanner) opMonBanner.classList.add('hidden');
         if (opMonTakeover) opMonTakeover.classList.add('hidden');
-        bsMsgBox.classList.add('hidden');
       }
 
-      // Render Sponsor Banner & Logos Strip on Stage Output
-      const spState = appState.sponsorBanner || { visible: false, text: '', logosRaw: '' };
-      const stageSponsorStrip = document.getElementById('stage-sponsor-strip');
-      const stageSponsorText = document.getElementById('stage-sponsor-text');
-      const stageSponsorLogos = document.getElementById('stage-sponsor-logos');
-      if (stageSponsorStrip && stageSponsorText && stageSponsorLogos) {
-        const hasSponsorContent = (spState.text && spState.text.trim().length > 0) || (spState.logosRaw && spState.logosRaw.trim().length > 0);
-        if (spState.visible && hasSponsorContent && !isFullscreenMode) {
-          stageSponsorStrip.classList.remove('hidden');
-          stageSponsorText.textContent = spState.text || '';
-          stageSponsorText.style.display = spState.text && spState.text.trim() ? 'block' : 'none';
-
-          const parsedLogos = parseSponsorLogos(spState.logosRaw);
-          if (parsedLogos.length > 0) {
-            stageSponsorLogos.style.display = 'flex';
-            stageSponsorLogos.innerHTML = parsedLogos.map(l => {
-              if (l.url) {
-                return `<div class="flex items-center gap-2 bg-white/5 border border-white/10 rounded-lg px-2.5 py-1">
-                  <img src="${escapeHtml(l.url)}" alt="${escapeHtml(l.name)}" class="h-7 sm:h-9 w-auto object-contain rounded" onerror="this.style.display='none'" />
-                  <span class="text-xs font-bold text-zinc-200">${escapeHtml(l.name)}</span>
-                </div>`;
-              }
-              return `<span class="px-3 py-1 rounded-lg bg-white/10 border border-white/15 text-xs font-extrabold text-white">${escapeHtml(l.name)}</span>`;
-            }).join('');
-          } else {
-            stageSponsorLogos.style.display = 'none';
-          }
-        } else {
-          stageSponsorStrip.classList.add('hidden');
-        }
-      }
-
-      document.getElementById('bs-now-cue-num').textContent = activeCue ? `CUE ${activeCue.cueNumber}` : 'STANDBY';
-      document.getElementById('bs-now-title').textContent = activeCue ? activeCue.title : 'No active cue';
-      const bsNowSub = document.getElementById('bs-now-subtitle');
-      if (bsNowSub) bsNowSub.textContent = activeCue ? (activeCue.subtitle || '') : '';
-      const bsCd = document.getElementById('bs-countdown');
-      bsCd.textContent = formattedCountdown;
-      bsCd.className = `font-mono text-4xl font-extrabold tabular-nums ${timerTextColor}`;
-
-      const onAirPill = document.getElementById('clock-onair-pill');
-      if (appState.playback.status === 'running' || appState.playback.status === 'roll') {
-        onAirPill.className = 'px-3 py-1 rounded-full text-xs font-mono font-extrabold tracking-widest uppercase mb-2 bg-red-600 text-white animate-pulse';
-        onAirPill.textContent = 'ON AIR';
-      } else {
-        onAirPill.className = 'px-3 py-1 rounded-full text-xs font-mono font-extrabold tracking-widest uppercase mb-2 bg-zinc-800 text-zinc-400 border border-zinc-700';
-        onAirPill.textContent = appState.playback.status.toUpperCase();
-      }
-      document.getElementById('clock-cue-title').textContent = activeCue ? activeCue.title : 'Standby';
-      document.getElementById('clock-cue-sub').textContent = activeCue ? (activeCue.subtitle || '') : '';
-      const clockCd = document.getElementById('clock-cue-countdown');
-      clockCd.textContent = formattedCountdown;
-      clockCd.className = `font-mono text-4xl font-extrabold tabular-nums mt-0.5 ${timerTextColor}`;
-      document.getElementById('clock-cue-end').textContent = activeCue ? secondsToHMS(activeCue.effEndSec) : '--:--:--';
-      document.getElementById('clock-next-title').textContent = nextCueObj ? nextCueObj.title : 'End of Show';
-
-      if (currentView === 'timeline' && cues.length > 0) {
-        const playhead = document.getElementById('timeline-playhead');
-        if (playhead) {
-          const firstStart = cues[0].effStartSec;
-          const currentPosSec = activeCue ? (activeCue.effStartSec + elapsedSec) : firstStart;
-          const offsetPx = Math.max(0, ((currentPosSec - firstStart) / 60) * timelinePxPerMin);
-          playhead.style.left = `${offsetPx}px`;
+      const playhead = document.getElementById('timeline-playhead');
+      if (playhead && cues.length > 0) {
+        const firstStartSec = cues[0].effStartSec;
+        const elapsedFromStartMin = (nowSecondsOfDay - firstStartSec) / 60;
+        if (elapsedFromStartMin >= 0) {
+          playhead.style.left = `${elapsedFromStartMin * timelinePxPerMin}px`;
         }
       }
     }
@@ -4378,23 +4478,20 @@
     // =====================================================================
     // EVENT LISTENERS & KEYBOARD SHORTCUTS
     // =====================================================================
-    document.getElementById('btn-play-pause').addEventListener('click', togglePlayPause);
-    document.getElementById('btn-next-cue').addEventListener('click', nextCue);
-    document.getElementById('btn-prev-cue').addEventListener('click', prevCue);
-    document.getElementById('btn-stop-reset').addEventListener('click', stopPlayback);
-    document.getElementById('btn-roll-mode').addEventListener('click', toggleRollMode);
-
-    document.getElementById('input-show-title').addEventListener('change', (e) => {
-      appState.showTitle = e.target.value.trim() || 'Untitled Show';
-      saveAndBroadcast(true);
+    document.getElementById('input-show-title').addEventListener('input', (e) => {
+      appState.showTitle = e.target.value;
+      saveAndBroadcast(false);
+      document.getElementById('header-show-title').textContent = appState.showTitle;
     });
 
-    document.getElementById('input-show-start').addEventListener('change', (e) => {
+    const showStartEl = document.getElementById('input-show-start');
+    showStartEl.addEventListener('change', (e) => {
       applyNewStartTimeAndResetRundown(e.target.value, { showNotification: true });
     });
-    document.getElementById('input-show-start').addEventListener('keydown', (e) => {
+    showStartEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
+        applyNewStartTimeAndResetRundown(e.target.value, { showNotification: true });
         e.target.blur();
       }
     });
@@ -4411,12 +4508,17 @@
 
     document.getElementById('stage-message-input').addEventListener('input', (e) => {
       appState.stageMessage.text = e.target.value;
+      const opIn = document.getElementById('op-stage-message-input');
+      if (opIn && document.activeElement !== opIn) opIn.value = e.target.value;
       saveAndBroadcast(false);
     });
+
     const opMsgInputEl = document.getElementById('op-stage-message-input');
     if (opMsgInputEl) {
       opMsgInputEl.addEventListener('input', (e) => {
         appState.stageMessage.text = e.target.value;
+        const edIn = document.getElementById('stage-message-input');
+        if (edIn && document.activeElement !== edIn) edIn.value = e.target.value;
         saveAndBroadcast(false);
       });
     }
@@ -4425,6 +4527,7 @@
       appState.stageMessage.blink = e.target.checked;
       saveAndBroadcast(true);
     });
+
     const opBlinkEl = document.getElementById('op-msg-blink-toggle');
     if (opBlinkEl) {
       opBlinkEl.addEventListener('change', (e) => {
@@ -4435,52 +4538,74 @@
 
     document.getElementById('msg-fullscreen-toggle').addEventListener('change', (e) => {
       appState.stageMessage.fullscreen = e.target.checked;
+      if (e.target.checked && appState.stageMessage.text.trim()) {
+        appState.stageMessage.visible = true;
+      }
       saveAndBroadcast(true);
     });
+
     const opFsEl = document.getElementById('op-msg-fullscreen-toggle');
     if (opFsEl) {
       opFsEl.addEventListener('change', (e) => {
         appState.stageMessage.fullscreen = e.target.checked;
+        if (e.target.checked && appState.stageMessage.text.trim()) {
+          appState.stageMessage.visible = true;
+        }
         saveAndBroadcast(true);
       });
     }
 
-    document.getElementById('msg-show-timer-toggle').addEventListener('change', (e) => {
-      appState.stageMessage.showMiniTimer = e.target.checked;
-      saveAndBroadcast(true);
-    });
+    const showMiniTimerInput = document.getElementById('msg-show-timer-toggle');
+    if (showMiniTimerInput) {
+      showMiniTimerInput.addEventListener('change', (e) => {
+        appState.stageMessage.showMiniTimer = e.target.checked;
+        saveAndBroadcast(true);
+      });
+    }
 
-    document.getElementById('msg-scale-select').addEventListener('change', (e) => {
-      appState.stageMessage.scale = e.target.value;
-      saveAndBroadcast(true);
-    });
+    const msgScaleSelectEl = document.getElementById('msg-scale-select');
+    if (msgScaleSelectEl) {
+      msgScaleSelectEl.addEventListener('change', (e) => {
+        appState.stageMessage.scale = e.target.value;
+        saveAndBroadcast(true);
+      });
+    }
 
-    function toggleMessageOnAir() {
-      if (!appState.stageMessage.text.trim()) {
-        showToast('Enter a stage message first.', 'amber');
+    function handleToggleMessageOnAir() {
+      const edText = document.getElementById('stage-message-input')?.value;
+      const opText = document.getElementById('op-stage-message-input')?.value;
+      if (document.activeElement?.id === 'op-stage-message-input' && typeof opText === 'string') {
+        appState.stageMessage.text = opText;
+      } else if (typeof edText === 'string' && edText.trim()) {
+        appState.stageMessage.text = edText;
+      } else if (typeof opText === 'string' && opText.trim()) {
+        appState.stageMessage.text = opText;
+      }
+
+      if (!appState.stageMessage.visible && !appState.stageMessage.text.trim()) {
+        showToast('Type a stage message first.', 'amber');
         return;
       }
       appState.stageMessage.visible = !appState.stageMessage.visible;
+      if (!appState.stageMessage.visible) {
+        appState.stageMessage.fullscreen = false;
+      }
       saveAndBroadcast(true);
     }
-    document.getElementById('btn-toggle-message').addEventListener('click', toggleMessageOnAir);
-    const opToggleMsgEl = document.getElementById('op-btn-toggle-message');
-    if (opToggleMsgEl) opToggleMsgEl.addEventListener('click', toggleMessageOnAir);
 
-    function isTextEditingContext(target) {
-      if (!target) return false;
-      const tag = (target.tagName || '').toUpperCase();
-      if (tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return true;
-      if (tag === 'INPUT') {
-        const type = (target.type || 'text').toLowerCase();
-        return !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color'].includes(type);
-      }
-      return false;
-    }
+    document.getElementById('btn-toggle-message').addEventListener('click', handleToggleMessageOnAir);
+    const opToggleMsgBtnEl = document.getElementById('op-btn-toggle-message');
+    if (opToggleMsgBtnEl) opToggleMsgBtnEl.addEventListener('click', handleToggleMessageOnAir);
+
+    document.getElementById('btn-play-pause').addEventListener('click', togglePlayPause);
+    document.getElementById('btn-next-cue').addEventListener('click', nextCue);
+    document.getElementById('btn-prev-cue').addEventListener('click', prevCue);
+    document.getElementById('btn-stop-reset').addEventListener('click', stopPlayback);
+    document.getElementById('btn-roll-mode').addEventListener('click', toggleRollMode);
 
     document.addEventListener('keydown', (e) => {
-      const target = e.target || document.activeElement;
-      if (isTextEditingContext(target)) return;
+      const tag = e.target.tagName.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) return;
 
       if (e.code === 'Space') {
         e.preventDefault();
@@ -4497,24 +4622,14 @@
       } else if (e.key === '-' || e.key === '_') {
         e.preventDefault();
         adjustActiveCueTime(-60);
-      } else if (e.key.toLowerCase() === 'f') {
-        toggleFullScreen(e);
       } else if (e.key.toLowerCase() === 'h') {
+        e.preventDefault();
         toggleTopHeaderVisibility();
-      } else if (e.key.toLowerCase() === 'm') {
-        toggleMessageOnAir();
-      } else if (e.key === 'Escape') {
-        if (appState.stageMessage.visible && appState.stageMessage.fullscreen) {
-          exitTakeoverOnly();
-        }
+      } else if (e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        toggleFullScreen(e);
       }
     });
-
-    function autoGrowTextarea(el) {
-      if (!el) return;
-      el.style.height = 'auto';
-      el.style.height = Math.max(44, el.scrollHeight) + 'px';
-    }
 
     function escapeHtml(str) {
       return String(str || '')
@@ -4522,46 +4637,56 @@
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+        .replace(/'/g, '&#039;');
     }
 
-    // =====================================================================
-    // BOOTSTRAP APPLICATION
-    // =====================================================================
-    initStudioClockDots();
-    applyLanguageAndTypography();
+    function autoGrowTextarea(el) {
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = `${Math.max(44, el.scrollHeight)}px`;
+    }
 
+    window.addEventListener('message', (event) => {
+      if (event.data && event.data.type === 'CUEFLOW_DIRECT_STATE' && event.data.state) {
+        appState = event.data.state;
+        applyLanguageAndTypography();
+        if (event.data.rebuildDOM) renderAllStaticViews();
+        updateRealtimeTick();
+      }
+    });
+
+    // =====================================================================
+    // INITIALIZATION BOOTSTRAP
+    // =====================================================================
     const forcedView = document.body.getAttribute('data-force-view');
     const forcedPopup = document.body.getAttribute('data-force-popup');
     const forcedRoom = document.body.getAttribute('data-force-room');
     if (forcedView) currentView = forcedView;
     if (forcedPopup === '1') isPopupMode = true;
-    if (forcedRoom) remoteRoomParam = forcedRoom;
-
-    window.addEventListener('message', (ev) => {
-      if (ev.data && ev.data.type === 'CUEFLOW_DIRECT_STATE' && ev.data.state) {
-        appState = ev.data.state;
-        applyLanguageAndTypography();
-        if (ev.data.rebuildDOM) renderAllStaticViews();
-        updateRealtimeTick();
-      }
-    });
+    if (forcedRoom && !remoteRoomParam) remoteRoomParam = forcedRoom;
 
     if (isPopupMode) {
-      document.getElementById('top-header').classList.add('hidden');
-      const restoreBox = document.getElementById('btn-restore-header');
-      if (restoreBox) restoreBox.classList.remove('hidden');
-      if (!urlParams.get('view') && !hashParams.get('view') && !forcedView) currentView = 'stage';
+      const header = document.getElementById('top-header');
+      const restoreBtn = document.getElementById('btn-restore-header');
+      if (header) header.classList.add('hidden');
+      if (restoreBtn) restoreBtn.classList.remove('hidden');
     }
 
+    initStudioClockDots();
+    applyLanguageAndTypography();
+    switchView(currentView);
+    renderAllStaticViews();
+    updateRealtimeTick();
+    updateFullscreenButtonsUI();
+    syncAdBannerVisibility();
+
     if (remoteRoomParam) {
-      connectAsRemoteReceiver(remoteRoomParam, currentView);
+      connectAsRemoteReceiver(remoteRoomParam, forcedView || currentView);
     } else {
       initPeerHost();
     }
 
-    switchView(currentView);
-    setInterval(updateRealtimeTick, 200);
+    setInterval(updateRealtimeTick, 100);
   </script>
 </body>
 </html>
