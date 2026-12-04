@@ -466,6 +466,13 @@
           </div>
           <div id="mini-cue-title" class="text-xs font-bold text-white truncate">Opening Title Sequence</div>
           <div id="mini-next-title" class="text-[11px] text-zinc-500 truncate mt-0.5">Next: Opening Keynote</div>
+          <div id="mini-preview-bar" class="hidden mt-2 p-2 rounded-lg bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[9px] font-mono font-extrabold text-emerald-400 uppercase">PREVIEW (BELUM KE STAGE)</div>
+              <div id="mini-preview-title" class="text-[11px] font-bold text-white truncate">—</div>
+            </div>
+            <button type="button" onclick="takePreviewToStage()" class="px-2 py-1 rounded bg-red-600 hover:bg-red-500 text-white font-mono text-[10px] font-extrabold shrink-0 transition">START / ON AIR</button>
+          </div>
 
           <!-- Mini Banner Preview -->
           <div id="mini-msg-banner" class="hidden mt-2 bg-amber-500 text-black rounded-lg px-2.5 py-1.5 text-[10px] font-bold"></div>
@@ -566,6 +573,13 @@
       <!-- Left Column: Strict 16:9 Live Stage Monitor, NOW Card & NEXT Card -->
       <div class="w-full lg:w-[460px] xl:w-[520px] flex flex-col gap-3 shrink-0 overflow-y-auto pr-0.5">
         <div id="op-delay-banner" class="hidden px-3 py-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-xs font-extrabold text-center">RUNNING +00:00 DELAY</div>
+        <div id="op-preview-banner" class="hidden px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-[9px] font-mono font-extrabold text-emerald-400 uppercase">PREVIEW STANDBY (STAGE TIDAK BERUBAH)</div>
+            <div id="op-preview-title" class="text-xs font-bold text-white truncate">—</div>
+          </div>
+          <button type="button" onclick="takePreviewToStage()" class="px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-mono text-[10px] font-extrabold shrink-0 transition">START ON AIR</button>
+        </div>
 
         <!-- STRICT 16:9 EMBEDDED LIVE STAGE TIMER MONITOR PANEL -->
         <div id="op-live-stage-monitor" class="monitor-16-9 bg-[#0b0b0d] border-2 border-emerald-500/35 rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between shadow-xl relative overflow-hidden transition-colors duration-200 shrink-0">
@@ -1272,6 +1286,7 @@
         playback: {
           status: 'stopped',
           activeCueId: 'cue-102',
+          previewCueId: 'cue-102',
           cueStartTimestamp: null,
           pausedElapsedSec: 0,
           timerBoostPct: 0
@@ -1446,6 +1461,7 @@
             if (!parsed.fontFamily) parsed.fontFamily = 'Plus Jakarta Sans';
             if (!Array.isArray(parsed.cuesheetExportCols)) parsed.cuesheetExportCols = ['cue', 'start', 'end', 'dur', 'segment', 'video', 'audio', 'lighting', 'stage'];
             if (parsed.playback && typeof parsed.playback.timerBoostPct !== 'number') parsed.playback.timerBoostPct = 0;
+            if (parsed.playback && !parsed.playback.previewCueId) parsed.playback.previewCueId = parsed.playback.activeCueId;
             if (!parsed.sponsorBanner) {
               parsed.sponsorBanner = {
                 visible: false,
@@ -2254,22 +2270,26 @@
       if (!target) return;
 
       const nowMs = getSyncedNowMs();
-      appState.playback.activeCueId = cueId;
-      appState.playback.pausedElapsedSec = 0;
+      appState.playback.previewCueId = cueId;
 
       if (autoStart) {
+        appState.playback.activeCueId = cueId;
+        appState.playback.pausedElapsedSec = 0;
         syncDelayOffsetToWallClock(cueId, nowMs);
         appState.playback.status = 'running';
         appState.playback.cueStartTimestamp = nowMs;
+        saveAndBroadcast(true);
+        showToast(`ON AIR Cue ${target.cueNumber || ''}: ${target.title}`, 'red');
       } else {
-        appState.playback.status = 'stopped';
-        appState.playback.cueStartTimestamp = null;
+        saveAndBroadcast(true);
+        showToast(`Preview Cue ${target.cueNumber || ''}: ${target.title} (Stage tetap berjalan)`, 'emerald');
       }
+    }
 
-      saveAndBroadcast(true);
-      if (autoStart) {
-        showToast(`Started Cue ${target.cueNumber || ''}: ${target.title}`, 'emerald');
-      }
+    function takePreviewToStage() {
+      const targetId = appState.playback.previewCueId || appState.playback.activeCueId;
+      if (!targetId) return;
+      loadCue(targetId, true);
     }
 
     function togglePlayPause() {
@@ -2290,9 +2310,17 @@
         appState.playback.status = 'paused';
         appState.playback.cueStartTimestamp = null;
       } else if (appState.playback.status === 'paused') {
+        if (appState.playback.previewCueId && appState.playback.previewCueId !== appState.playback.activeCueId) {
+          appState.playback.activeCueId = appState.playback.previewCueId;
+          appState.playback.pausedElapsedSec = 0;
+          syncDelayOffsetToWallClock(appState.playback.activeCueId, nowMs);
+        }
         appState.playback.status = 'running';
         appState.playback.cueStartTimestamp = nowMs;
       } else {
+        if (appState.playback.previewCueId && cues.some(c => c.id === appState.playback.previewCueId)) {
+          appState.playback.activeCueId = appState.playback.previewCueId;
+        }
         syncDelayOffsetToWallClock(appState.playback.activeCueId, nowMs);
         appState.playback.status = 'running';
         appState.playback.pausedElapsedSec = 0;
@@ -3925,9 +3953,15 @@
         }
 
         const colorHex = getColorHex(item.color);
-        const rowBg = isActive
-          ? 'bg-emerald-950/30 border-l-4 border-l-emerald-500'
-          : (item.skip ? 'opacity-45 bg-[#101012]' : 'hover:bg-[#161618]');
+        const isLiveOnAir = isActive && (appState.playback.status === 'running' || appState.playback.status === 'roll');
+        const isPreview = item.id === appState.playback.previewCueId;
+        const rowBg = isLiveOnAir
+          ? 'bg-red-950/40 border-l-4 border-l-red-500'
+          : (isPreview
+            ? 'bg-emerald-950/30 border-l-4 border-l-emerald-500'
+            : (isActive
+              ? 'bg-amber-950/25 border-l-4 border-l-amber-500'
+              : (item.skip ? 'opacity-45 bg-[#101012]' : 'hover:bg-[#161618]')));
 
         return `
           <tr class="${rowBg} transition-colors group">
@@ -4041,11 +4075,15 @@
         }
 
         const isCurrent = item.id === appState.playback.activeCueId;
-        const isPast = activeIdx !== -1 && idx < activeIdx;
+        const isLiveOnAir = isCurrent && (appState.playback.status === 'running' || appState.playback.status === 'roll');
+        const isPreview = item.id === appState.playback.previewCueId;
+        const isPast = activeIdx !== -1 && idx < activeIdx && !isPreview;
         const colorHex = getColorHex(item.color);
 
         let cardStyle = 'bg-[#161618] border-[#2a2a30] hover:border-zinc-600';
-        if (isCurrent) cardStyle = 'bg-emerald-950/35 border-emerald-500 ring-1 ring-emerald-500/40';
+        if (isLiveOnAir) cardStyle = 'bg-red-950/40 border-red-500 ring-1 ring-red-500/40';
+        else if (isPreview) cardStyle = 'bg-emerald-950/35 border-emerald-500 ring-1 ring-emerald-500/40';
+        else if (isCurrent) cardStyle = 'bg-amber-950/25 border-amber-500/70';
         else if (isPast || item.skip) cardStyle = 'bg-[#121214] border-[#222226] opacity-50';
 
         return `
@@ -4064,7 +4102,7 @@
               </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              ${isCurrent ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono text-[10px] font-bold">ACTIVE</span>' : ''}
+              ${isLiveOnAir ? '<span class="px-2 py-0.5 rounded bg-red-600 text-white font-mono text-[10px] font-extrabold animate-pulse">ON AIR</span><span id="op-list-active-rem" class="px-2 py-0.5 rounded bg-red-950/90 border border-red-500/50 text-red-200 font-mono text-[11px] font-extrabold tabular-nums">--:--</span>' : (isPreview ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono text-[10px] font-bold">PREVIEW</span>' : (isCurrent ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-[10px] font-bold">PAUSED</span>' : ''))}
               <button onclick="event.stopPropagation(); loadCue('${item.id}', true)"
                 class="px-2.5 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-emerald-600 text-zinc-300 hover:text-white text-xs font-bold transition">
                 GO
@@ -4420,6 +4458,28 @@
       miniBar.className = `h-full transition-all duration-200 ${barFillColor}`;
       document.getElementById('mini-cue-title').textContent = activeCue ? activeCue.title : 'No Active Cue';
       document.getElementById('mini-next-title').textContent = nextCueObj ? `Next: ${nextCueObj.title}` : 'Next: End of Show';
+      const previewCueObj = cues.find(c => c.id === appState.playback.previewCueId) || null;
+      const showPreviewBar = previewCueObj && (!activeCue || previewCueObj.id !== activeCue.id);
+      const miniPrevBar = document.getElementById('mini-preview-bar');
+      const miniPrevTitle = document.getElementById('mini-preview-title');
+      if (miniPrevBar && miniPrevTitle) {
+        if (showPreviewBar) {
+          miniPrevBar.classList.remove('hidden');
+          miniPrevTitle.textContent = `Cue ${previewCueObj.cueNumber || ''}: ${previewCueObj.title} (${formatDurationHHMMSS(previewCueObj.durationSec)})`;
+        } else {
+          miniPrevBar.classList.add('hidden');
+        }
+      }
+      const opPrevBar = document.getElementById('op-preview-banner');
+      const opPrevTitle = document.getElementById('op-preview-title');
+      if (opPrevBar && opPrevTitle) {
+        if (showPreviewBar) {
+          opPrevBar.classList.remove('hidden');
+          opPrevTitle.textContent = `Cue ${previewCueObj.cueNumber || ''}: ${previewCueObj.title} (${formatDurationHHMMSS(previewCueObj.durationSec)})`;
+        } else {
+          opPrevBar.classList.add('hidden');
+        }
+      }
 
       const opMonPanel = document.getElementById('op-live-stage-monitor');
       if (opMonPanel) {
@@ -4451,6 +4511,10 @@
       const opMonNextStart = document.getElementById('op-stage-mon-next-start');
       if (opMonNextStart) opMonNextStart.textContent = nextCueObj ? secondsToHMS(nextCueObj.effStartSec) : '--:--:--';
 
+      const opListActiveRem = document.getElementById('op-list-active-rem');
+      if (opListActiveRem) {
+        opListActiveRem.textContent = formattedCountdown;
+      }
       document.getElementById('op-now-status-pill').textContent = `${appState.playback.status.toUpperCase()} • CUE ${activeCue ? (activeCue.cueNumber || '') : '-'}`;
       document.getElementById('op-now-times').textContent = activeCue ? `${secondsToHMS(activeCue.effStartSec)} → ${secondsToHMS(activeCue.effEndSec)}` : '--:--:--';
       document.getElementById('op-now-title').textContent = activeCue ? activeCue.title : 'No Active Cue';
@@ -4834,6 +4898,19 @@
       } else if (e.key.toLowerCase() === 'f') {
         e.preventDefault();
         toggleFullScreen(e);
+      } else if (e.key === 'Escape') {
+        if (getNativeFullscreenElement() || isKioskFullscreenFallback || isPopupMode) {
+          e.preventDefault();
+          isKioskFullscreenFallback = false;
+          isPopupMode = false;
+          if (getNativeFullscreenElement()) {
+            try {
+              if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+              else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+            } catch (_) {}
+          }
+          updateFullscreenButtonsUI();
+        }
       }
     });
 
