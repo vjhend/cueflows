@@ -2897,6 +2897,16 @@
       appState.playback.previewCueId = cueId;
 
       if (autoStart) {
+        if (appState.playback.status === 'running' && appState.playback.activeCueId && appState.playback.activeCueId !== cueId && appState.autoDelaySync !== true) {
+          const prevCueObj = appState.items.find(i => i.id === appState.playback.activeCueId);
+          if (prevCueObj) {
+            const prevElapsed = getActiveCueElapsedSec(nowMs);
+            const prevRem = (Number(prevCueObj.durationSec) || 0) - prevElapsed;
+            if (prevRem < 0) {
+              appState.delayOffsetSec = (Number(appState.delayOffsetSec) || 0) + Math.floor(-prevRem);
+            }
+          }
+        }
         appState.playback.activeCueId = cueId;
         appState.playback.pausedElapsedSec = 0;
         syncDelayOffsetToWallClock(cueId, nowMs);
@@ -5269,15 +5279,7 @@
 
       if (activeCue && appState.playback.status === 'running' && remainingSec <= 0 && !isRemoteReceiver) {
         const endMode = appState.playback.endMode || 'overtime';
-        if (endMode === 'stop') {
-          appState.playback.pausedElapsedSec = activeCue.durationSec;
-          appState.playback.status = 'paused';
-          appState.playback.cueStartTimestamp = null;
-          remainingSec = 0;
-          elapsedSec = activeCue.durationSec;
-          saveAndBroadcast(true);
-          showToast(`Cue ${activeCue.cueNumber || ''} selesai — berhenti di 00:00.`, 'amber');
-        } else if (endMode === 'next') {
+        if (endMode === 'next') {
           if (nextCueObj) {
             loadCue(nextCueObj.id, true);
             if (currentView === 'operator' && document.getElementById('op-autofollow-toggle')?.checked) {
@@ -5321,7 +5323,8 @@
         stateBadgeClass = 'bg-amber-500/20 text-amber-300';
       }
 
-      const formattedCountdown = formatCountdown(remainingSec);
+      const displayRemainingSec = (appState.playback?.endMode === 'stop' && remainingSec < 0) ? 0 : remainingSec;
+      const formattedCountdown = formatCountdown(displayRemainingSec);
 
       const playBtn = document.getElementById('btn-play-pause');
       const playLabel = document.getElementById('label-play-pause');
@@ -5354,12 +5357,14 @@
       const bsDelayStatus = document.getElementById('bs-delay-status');
       const clockOffsetPill = document.getElementById('clock-offset-pill');
 
+      const liveOvertimeSec = ((appState.playback.status === 'running' || appState.playback.status === 'paused') && remainingSec < 0) ? Math.floor(-remainingSec) : 0;
+      const effectiveOffsetSec = (Number(appState.delayOffsetSec) || 0) + liveOvertimeSec;
       const baseEndSec = cues.length > 0 ? cues[cues.length - 1].schedEndSec : timeStrToSeconds(appState.showStartTime);
-      const showEndSec = baseEndSec + (Number(appState.delayOffsetSec) || 0);
+      const showEndSec = baseEndSec + effectiveOffsetSec;
       const showEndHMS = secondsToHMS(showEndSec);
 
-      if (appState.delayOffsetSec > 0) {
-        const dStr = `+${formatOffsetDuration(appState.delayOffsetSec)}`;
+      if (effectiveOffsetSec > 0) {
+        const dStr = `+${formatOffsetDuration(effectiveOffsetSec)}`;
         offsetBadge.className = 'font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 tabular-nums';
         offsetBadge.textContent = `DELAY ${dStr} • END ${showEndHMS}`;
         delayBanner.classList.remove('hidden');
@@ -5372,8 +5377,8 @@
         bsDelayStatus.textContent = `Show delay ${dStr} • Est. selesai ${showEndHMS}`;
         clockOffsetPill.className = 'mt-2 font-mono text-xs font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300';
         clockOffsetPill.textContent = `DELAY ${dStr} • END ${showEndHMS}`;
-      } else if (appState.delayOffsetSec < 0) {
-        const aStr = `-${formatOffsetDuration(appState.delayOffsetSec)}`;
+      } else if (effectiveOffsetSec < 0) {
+        const aStr = `-${formatOffsetDuration(effectiveOffsetSec)}`;
         offsetBadge.className = 'font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 tabular-nums';
         offsetBadge.textContent = `AHEAD ${aStr} • END ${showEndHMS}`;
         delayBanner.classList.remove('hidden');
@@ -5469,7 +5474,7 @@
         const realStartSec = (appState.playback.status === 'running' && appState.playback.cueStartTimestamp)
           ? getWallClockSecondsOfDay(appState.playback.cueStartTimestamp)
           : activeCue.effStartSec;
-        const realEndSec = ((Math.floor(nowSecondsOfDay + remainingSec) % 86400) + 86400) % 86400;
+        const realEndSec = ((Math.floor(nowSecondsOfDay + Math.max(0, remainingSec)) % 86400) + 86400) % 86400;
         opListRealStart.textContent = `START ${secondsToHMS(realStartSec)}`;
         opListRealEnd.textContent = `END ${secondsToHMS(realEndSec)}`;
       }
