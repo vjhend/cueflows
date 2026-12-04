@@ -2711,6 +2711,14 @@
       const hostDot = document.getElementById('remote-host-dot');
       const badgeLabel = document.getElementById('remote-sync-badge-label');
 
+      if (!isRemoteReceiver) {
+        pushStateToCloudRelay(true);
+        if (!window.__cloudHostHeartbeat) {
+          window.__cloudHostHeartbeat = setInterval(() => {
+            if (!isRemoteReceiver) pushStateToCloudRelay(false);
+          }, 3500);
+        }
+      }
       if (typeof Peer === 'undefined' || isRemoteReceiver || !canUseWebSockets()) {
         if (statusText) statusText.textContent = 'Local Tab Sync Active';
         if (hostDot) hostDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400';
@@ -2857,6 +2865,8 @@
       } catch (_) {}
     }
 
+    let cloudRelayLive = false;
+
     function startCloudRelayPolling(roomCode) {
       if (cloudPollTimer) clearInterval(cloudPollTimer);
       const cfg = getTurnConfig();
@@ -2870,15 +2880,25 @@
           const res = await fetch(endpoint);
           if (!res.ok) return;
           const payload = await res.json();
-          if (payload && payload.state && payload.seq && payload.seq !== lastCloudSeq) {
-            lastCloudSeq = payload.seq;
-            if (typeof payload.hostNow === 'number') {
-              remoteClockSkewMs = payload.hostNow - Date.now();
+          if (payload && payload.state) {
+            const firstConnect = !cloudRelayLive;
+            cloudRelayLive = true;
+            if (payload.seq && payload.seq !== lastCloudSeq) {
+              lastCloudSeq = payload.seq;
+              if (typeof payload.hostNow === 'number') {
+                remoteClockSkewMs = payload.hostNow - Date.now();
+              }
+              appState = payload.state;
+              applyLanguageAndTypography();
+              renderAllStaticViews();
+              updateRealtimeTick();
             }
-            appState = payload.state;
-            renderAllStaticViews();
-            updateRealtimeTick();
-            setReceiverStatusUI(`Cloud Live: ${roomCode}`, false);
+            if (!(clientConnection && clientConnection.open)) {
+              setReceiverStatusUI(`Cloud Live: ${roomCode}`, false);
+            }
+            if (firstConnect) {
+              showToast(`Terhubung ke Room ${roomCode} (Cloud Relay)!`, 'emerald');
+            }
           }
         } catch (_) {}
       };
@@ -2997,6 +3017,8 @@
 
     function exitReceiverModeToHost() {
       isRemoteReceiver = false;
+      cloudRelayLive = false;
+      lastCloudSeq = 0;
       lastJoinedRoomCode = '';
       if (receiverConnectTimeout) clearTimeout(receiverConnectTimeout);
       if (receiverAutoRetryTimer) clearTimeout(receiverAutoRetryTimer);
@@ -3011,26 +3033,34 @@
       showToast('Kembali ke mode Host.', 'zinc');
     }
 
-    function connectAsRemoteReceiver(roomCode, targetView = null) {
-      if (typeof Peer === 'undefined' || !canUseWebSockets()) {
-        showToast('WebSocket P2P dibatasi di sandbox. Gunakan hosting HTTPS.', 'amber');
-        return;
-      }
+    function connectAsRemoteReceiver(roomCode, targetView = null, isBackgroundP2PRetry = false) {
       let cleanCode = String(roomCode || '').trim().toUpperCase();
       if (!cleanCode) return;
       if (/^\d{4}$/.test(cleanCode)) cleanCode = 'CF-' + cleanCode;
 
-      lastJoinedRoomCode = cleanCode;
-      isRemoteReceiver = true;
-      if (remoteHeartbeatInterval) clearInterval(remoteHeartbeatInterval);
+      if (!isBackgroundP2PRetry) {
+        lastJoinedRoomCode = cleanCode;
+        isRemoteReceiver = true;
+        cloudRelayLive = false;
+        lastCloudSeq = 0;
+        if (remoteHeartbeatInterval) clearInterval(remoteHeartbeatInterval);
+        if (targetView) switchView(targetView);
+        setReceiverStatusUI(`Connecting ${cleanCode}...`, false);
+        startCloudRelayPolling(cleanCode);
+      }
+
       if (receiverConnectTimeout) clearTimeout(receiverConnectTimeout);
       if (peerInstance && !peerInstance.destroyed) {
         peerInstance.destroy();
         peerInstance = null;
       }
 
-      if (targetView) switchView(targetView);
-      setReceiverStatusUI(`Connecting ${cleanCode}...`, false);
+      if (typeof Peer === 'undefined' || !canUseWebSockets()) {
+        if (!normalizeFirebaseBase(getTurnConfig().fbUrl)) {
+          showToast('WebSocket P2P dibatasi di sandbox. Gunakan hosting HTTPS.', 'amber');
+        }
+        return;
+      }
 
       try {
         peerInstance = new Peer(undefined, {
@@ -3038,37 +3068,40 @@
           config: { iceServers: getIceServersConfig() }
         });
 
-        startCloudRelayPolling(cleanCode);
         if (receiverAutoRetryTimer) clearTimeout(receiverAutoRetryTimer);
 
         const scheduleAutoRetry = (label) => {
           if (!isRemoteReceiver || lastJoinedRoomCode !== cleanCode) return;
-          setReceiverStatusUI(label, true);
+          if (!cloudRelayLive && !(clientConnection && clientConnection.open)) {
+            setReceiverStatusUI(label, true);
+          }
           if (receiverAutoRetryTimer) clearTimeout(receiverAutoRetryTimer);
           receiverAutoRetryTimer = setTimeout(() => {
             if (isRemoteReceiver && (!clientConnection || !clientConnection.open)) {
-              connectAsRemoteReceiver(cleanCode, null);
+              connectAsRemoteReceiver(cleanCode, null, true);
             }
-          }, 5000);
+          }, cloudRelayLive ? 15000 : 6000);
         };
 
         receiverConnectTimeout = setTimeout(() => {
           if (!clientConnection || !clientConnection.open) {
             const iceState = clientConnection?.peerConnection?.iceConnectionState;
-            if (iceState === 'checking') {
+            if (iceState === 'checking' && !cloudRelayLive) {
               setReceiverStatusUI(`Handshaking ${cleanCode}...`, false);
             } else {
               scheduleAutoRetry(`Retrying ${cleanCode}...`);
             }
           }
-        }, 18000);
+        }, 12000);
 
         peerInstance.on('error', (err) => {
           if (receiverConnectTimeout) clearTimeout(receiverConnectTimeout);
-          const msg = err?.type === 'peer-unavailable'
-            ? `Room ${cleanCode} belum online / sedang menunggu Host...`
-            : `WebRTC (${err?.type || 'network'}) — mencoba ulang...`;
-          showToast(msg, 'amber');
+          if (!cloudRelayLive) {
+            const msg = err?.type === 'peer-unavailable'
+              ? `Room ${cleanCode} via Cloud Relay / menunggu Host P2P...`
+              : `WebRTC (${err?.type || 'network'}) — pakai Cloud Relay...`;
+            showToast(msg, 'amber');
+          }
           scheduleAutoRetry(`Waiting ${cleanCode}...`);
         });
 
@@ -3184,13 +3217,23 @@
     }
 
     function joinRemoteRoomFromInput() {
-      const code = document.getElementById('remote-join-room-input').value.trim();
-      if (!code) {
-        showToast('Please enter a Room ID first.', 'amber');
+      let raw = (document.getElementById('remote-join-room-input')?.value || '').trim();
+      if (!raw) {
+        showToast('Masukkan Room ID (contoh: CF-1234) terlebih dahulu.', 'amber');
         return;
       }
+      let targetView = selectedRemoteOutputView;
+      if (raw.includes('room=')) {
+        try {
+          const u = new URL(raw.startsWith('http') ? raw : `https://example.com/${raw.replace(/^\/?/, '')}`);
+          const rParam = u.searchParams.get('room');
+          const vParam = u.searchParams.get('view');
+          if (rParam) raw = rParam.trim();
+          if (vParam) targetView = vParam.trim();
+        } catch (_) {}
+      }
       closeRemoteShareModal();
-      connectAsRemoteReceiver(code, selectedRemoteOutputView);
+      connectAsRemoteReceiver(raw, targetView);
     }
 
     function openRemoteShareModal() {
