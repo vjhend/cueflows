@@ -208,9 +208,9 @@
   <!-- ===================================================================== -->
   <header id="top-header" class="bg-[#141417] border-b border-[#2a2a30] px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 z-40">
     <!-- Brand & Show Title -->
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="w-full flex flex-wrap items-center gap-2">
       <div class="flex items-center gap-2 bg-[#1e1e22] border border-[#2a2a30] px-2.5 py-1.5 rounded-lg">
-        <span id="master-status-dot" class="w-2.5 h-2.5 rounded-full bg-zinc-500"></span>
+        <span id="master-status-dot" onclick="openAdminPinModal()" title="CueFlow Status" class="w-2.5 h-2.5 rounded-full bg-zinc-500 cursor-pointer hover:ring-2 hover:ring-emerald-400/60 transition"></span>
         <span class="font-moderniz text-xs font-extrabold tracking-wider text-white">CUEFLOW</span>
         <span id="header-show-title" class="text-xs font-semibold text-zinc-400 border-l border-[#2a2a30] pl-2 truncate max-w-[130px] sm:max-w-[180px]">Global Tech Summit 2026</span>
       </div>
@@ -237,6 +237,18 @@
           <option value="Montserrat">Montserrat</option>
           <option value="Moderniz">Moderniz</option>
         </select>
+      </div>
+
+      <!-- Top-Right License Mode (TRIAL / PRO) & Login Button -->
+      <div class="ml-auto flex items-center gap-1.5">
+        <span id="auth-status-badge" class="px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 font-mono text-[10px] font-extrabold tabular-nums">
+          TRIAL 05:00
+        </span>
+        <button id="btn-auth-login" type="button" onclick="handleAuthHeaderBtn()"
+          class="px-2.5 py-1 rounded-lg bg-[#1e1e22] hover:bg-emerald-600 border border-[#2a2a30] hover:border-emerald-500 text-zinc-200 hover:text-white text-xs font-bold flex items-center gap-1 transition">
+          <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+          <span id="label-auth-btn">LOGIN</span>
+        </button>
       </div>
 
     </div>
@@ -1369,12 +1381,488 @@
     </div>
   </div>
 
+
+  <!-- ===================================================================== -->
+  <!-- ADMIN PIN GATE MODAL (Secret Trigger: Circle left of CUEFLOW)         -->
+  <!-- ===================================================================== -->
+  <div id="admin-pin-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-[10100] flex items-center justify-center p-4">
+    <div class="bg-[#161618] border border-[#2a2a30] rounded-2xl w-full max-w-xs p-5 shadow-2xl flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i>
+          <h3 class="text-sm font-extrabold text-white">Akses Admin Rahasia</h3>
+        </div>
+        <button type="button" onclick="closeAdminPinModal()" class="text-zinc-400 hover:text-white p-1">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-xs text-zinc-400">Masukkan 6-digit PIN Admin untuk mengelola akun pelanggan PRO.</p>
+      <input id="admin-pin-input" type="password" inputmode="numeric" maxlength="10" placeholder="Masukkan PIN..."
+        onkeydown="if(event.key==='Enter'){verifyAdminPin();}"
+        class="w-full bg-[#101012] border border-[#2a2a30] focus:border-emerald-500 rounded-xl px-3 py-2.5 text-center font-mono text-base tracking-[0.3em] text-white focus:outline-none" />
+      <div id="admin-pin-error" class="hidden text-[11px] font-semibold text-rose-400 text-center">PIN salah. Akses ditolak.</div>
+      <div class="flex justify-end gap-2 mt-1">
+        <button type="button" onclick="closeAdminPinModal()" class="px-3 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] text-xs text-zinc-300 font-semibold">Batal</button>
+        <button type="button" onclick="verifyAdminPin()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-bold">Masuk Admin</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SECRET ADMIN PANEL MODAL (Create / Manage PRO Customer Accounts)      -->
+  <!-- ===================================================================== -->
+  <div id="admin-panel-modal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-[10150] flex items-center justify-center p-4">
+    <div class="bg-[#161618] border border-emerald-500/40 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 bg-[#1b1b1f] border-b border-[#2a2a30] flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="key-round" class="w-4 h-4 text-emerald-400"></i>
+          <h3 class="text-sm font-extrabold text-white">LAMAN ADMIN • Kelola Akun Pelanggan PRO</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="adminResetTrial()" title="Reset timer trial 5 menit di browser ini (untuk testing)"
+            class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 font-mono text-[10px] font-bold">
+            Reset Trial (Test)
+          </button>
+          <button type="button" onclick="closeAdminPanelModal()" class="text-zinc-400 hover:text-white p-1">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-4">
+        <!-- Tambah Akun Pelanggan -->
+        <div class="bg-[#101012] border border-[#2a2a30] rounded-xl p-3.5 space-y-2.5">
+          <div class="text-xs font-extrabold text-emerald-400 uppercase tracking-wider">Tambah Akun Pelanggan PRO Baru</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="admin-new-username" type="text" placeholder="Username pelanggan..."
+              class="bg-[#161618] border border-[#2a2a30] focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none" />
+            <input id="admin-new-password" type="text" placeholder="Password pelanggan..."
+              class="bg-[#161618] border border-[#2a2a30] focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none" />
+            <input id="admin-new-note" type="text" placeholder="Nama / EO (opsional)..."
+              class="bg-[#161618] border border-[#2a2a30] focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none" />
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span id="admin-sync-info" class="text-[10px] font-mono text-zinc-400">Penyimpanan: Lokal Browser (localStorage)</span>
+            <button type="button" onclick="adminAddProUser()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition">
+              <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+              <span>Simpan Akun PRO</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Daftar Akun Pelanggan -->
+        <div class="bg-[#101012] border border-[#2a2a30] rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-[#141417] border-b border-[#2a2a30] flex items-center justify-between">
+            <span class="text-xs font-bold text-zinc-200">Daftar Akun Pelanggan PRO</span>
+            <span id="admin-users-count" class="text-[10px] font-mono text-zinc-400">0 akun</span>
+          </div>
+          <div id="admin-users-list" class="divide-y divide-[#222226] max-h-60 overflow-y-auto"></div>
+        </div>
+
+        <!-- Info Cloud Sync Opsional -->
+        <div class="bg-[#101012] border border-[#2a2a30] rounded-xl p-3 text-[11px] text-zinc-400 space-y-1.5">
+          <div class="font-bold text-zinc-200">Sync Akun Antar Perangkat (Opsional via Firebase RTDB)</div>
+          <p class="leading-relaxed">Jika diisi URL Firebase Realtime Database (sama dengan Cloud Relay), akun yang Anda buat di sini otomatis bisa dipakai login oleh pelanggan di laptop lain. Jika kosong, akun tersimpan di browser ini saja.</p>
+          <div class="flex items-center gap-2 pt-1">
+            <input id="admin-firebase-url" type="text" placeholder="https://nama-project-default-rtdb.firebaseio.com"
+              class="flex-1 bg-[#161618] border border-[#2a2a30] focus:border-emerald-500 rounded-lg px-2.5 py-1 text-[11px] font-mono text-white focus:outline-none" />
+            <button type="button" onclick="adminSaveFirebaseUrl()" class="px-3 py-1 rounded-lg bg-[#1e1e22] hover:bg-emerald-600 text-zinc-200 hover:text-white text-[11px] font-bold transition">Simpan &amp; Sync</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- CUSTOMER PRO LOGIN MODAL (Top-Right LOGIN Button)                     -->
+  <!-- ===================================================================== -->
+  <div id="user-login-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-[10200] flex items-center justify-center p-4">
+    <div class="bg-[#161618] border border-[#2a2a30] rounded-2xl w-full max-w-sm p-5 shadow-2xl flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="crown" class="w-4 h-4 text-amber-400"></i>
+          <h3 class="text-sm font-extrabold text-white">Login Akun PRO CueFlow</h3>
+        </div>
+        <button type="button" onclick="closeUserLoginModal()" class="text-zinc-400 hover:text-white p-1">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-xs text-zinc-400">Masukkan Username dan Password pelanggan PRO untuk membuka batas waktu trial 5 menit.</p>
+      <div class="space-y-2.5">
+        <div>
+          <label class="block text-[10px] font-mono text-zinc-400 uppercase mb-1">Username</label>
+          <input id="login-username-input" type="text" placeholder="Masukkan username..."
+            onkeydown="if(event.key==='Enter'){document.getElementById('login-password-input').focus();}"
+            class="w-full bg-[#101012] border border-[#2a2a30] focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-mono text-zinc-400 uppercase mb-1">Password</label>
+          <input id="login-password-input" type="password" placeholder="Masukkan password..."
+            onkeydown="if(event.key==='Enter'){submitProLogin();}"
+            class="w-full bg-[#101012] border border-[#2a2a30] focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none" />
+        </div>
+      </div>
+      <div id="user-login-error" class="hidden text-[11px] font-semibold text-rose-400">Username atau password salah, atau akun tidak aktif.</div>
+      <div class="flex justify-end gap-2 mt-1">
+        <button type="button" onclick="closeUserLoginModal()" class="px-3.5 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] text-xs text-zinc-300 font-semibold">Batal</button>
+        <button type="button" onclick="submitProLogin()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-bold">Login PRO</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TRIAL EXPIRED LOCKOUT MODAL (After 5 Minutes from First Timer Start)  -->
+  <!-- ===================================================================== -->
+  <div id="trial-expired-modal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-md z-[10180] flex items-center justify-center p-4">
+    <div class="bg-[#161618] border border-rose-500/50 rounded-2xl w-full max-w-md p-6 shadow-2xl flex flex-col items-center text-center gap-3">
+      <div class="w-12 h-12 rounded-full bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400">
+        <i data-lucide="lock" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-base font-extrabold text-white">Waktu Uji Coba (TRIAL 5 Menit) Habis</h3>
+      <p class="text-xs text-zinc-300 leading-relaxed">
+        Sesi timer CueFlow Anda telah mencapai batas 5 menit mode <strong>TRIAL</strong> sejak timer pertama dijalankan. Silakan login menggunakan akun <strong>PRO</strong> untuk melanjutkan tanpa batas waktu.
+      </p>
+      <div class="flex items-center gap-2.5 mt-2 w-full">
+        <button type="button" onclick="closeTrialExpiredModal()" class="flex-1 py-2 rounded-xl bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-xs text-zinc-300 font-semibold">Tutup (Lihat Saja)</button>
+        <button type="button" onclick="closeTrialExpiredModal(); openUserLoginModal();" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-extrabold flex items-center justify-center gap-1.5">
+          <i data-lucide="crown" class="w-3.5 h-3.5"></i>
+          <span>Login Akun PRO</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ===================================================================== -->
   <!-- CORE JAVASCRIPT ENGINE                                                -->
   <!-- ===================================================================== -->
   <script>
     const STORAGE_KEY = 'cueflow_pro_rundown_state_v1';
     const CHANNEL_NAME = 'cueflow_pro_realtime_sync';
+    const LICENSE_STORAGE_KEY = 'cueflow_license_auth_v1';
+    const PRO_USERS_STORAGE_KEY = 'cueflow_admin_pro_users_v1';
+    const ADMIN_PIN_CODE = '436372';
+    const TRIAL_DURATION_SEC = 300; // 5 minutes
+
+    let authState = {
+      mode: 'trial', // 'trial' | 'pro'
+      loggedInUser: null,
+      trialStartedAtMs: null,
+      trialExpired: false
+    };
+
+    function loadAuthState() {
+      try {
+        const raw = localStorage.getItem(LICENSE_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            authState = {
+              mode: parsed.mode === 'pro' ? 'pro' : 'trial',
+              loggedInUser: parsed.loggedInUser || null,
+              trialStartedAtMs: parsed.trialStartedAtMs || null,
+              trialExpired: Boolean(parsed.trialExpired)
+            };
+          }
+        }
+      } catch (e) {}
+    }
+
+    function saveAuthState() {
+      try { localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(authState)); } catch (e) {}
+    }
+
+    function getLocalProUsers() {
+      try {
+        const raw = localStorage.getItem(PRO_USERS_STORAGE_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch (e) { return []; }
+    }
+
+    function saveLocalProUsers(users) {
+      try { localStorage.setItem(PRO_USERS_STORAGE_KEY, JSON.stringify(users || [])); } catch (e) {}
+    }
+
+    async function syncProUsersToFirebase(users) {
+      const fbUrl = (appState?.firebaseDbUrl || '').trim().replace(/\/$/, '');
+      if (!fbUrl || !fbUrl.startsWith('https://')) return false;
+      try {
+        await fetch(`${fbUrl}/cueflow_pro_users.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(users || [])
+        });
+        return true;
+      } catch (e) { return false; }
+    }
+
+    async function fetchProUsersFromFirebase() {
+      const fbUrl = (appState?.firebaseDbUrl || '').trim().replace(/\/$/, '');
+      if (!fbUrl || !fbUrl.startsWith('https://')) return null;
+      try {
+        const res = await fetch(`${fbUrl}/cueflow_pro_users.json`);
+        if (!res.ok) return null;
+        const data = await res.json();
+        return Array.isArray(data) ? data : (data && typeof data === 'object' ? Object.values(data) : []);
+      } catch (e) { return null; }
+    }
+
+    function isTrialLocked() {
+      if (authState.mode === 'pro') return false;
+      if (authState.trialExpired) return true;
+      if (authState.trialStartedAtMs) {
+        const elapsedSec = (Date.now() - authState.trialStartedAtMs) / 1000;
+        if (elapsedSec >= TRIAL_DURATION_SEC) {
+          authState.trialExpired = true;
+          saveAuthState();
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function ensureTrialStartedOrCheckLock() {
+      if (authState.mode === 'pro') return true;
+      if (isTrialLocked()) {
+        openTrialExpiredModal();
+        showToast('Waktu Trial 5 menit sudah habis. Silakan login Akun PRO.', 'rose');
+        return false;
+      }
+      if (!authState.trialStartedAtMs) {
+        authState.trialStartedAtMs = Date.now();
+        saveAuthState();
+        showToast('Mode TRIAL aktif: batas pemakaian 5 menit dimulai.', 'amber');
+      }
+      updateAuthHeaderUI();
+      return true;
+    }
+
+    function updateAuthHeaderUI() {
+      const badge = document.getElementById('auth-status-badge');
+      const btnLabel = document.getElementById('label-auth-btn');
+      const btn = document.getElementById('btn-auth-login');
+      if (!badge || !btnLabel || !btn) return;
+
+      if (authState.mode === 'pro') {
+        const uname = authState.loggedInUser?.username || 'PRO';
+        badge.textContent = `PRO • ${uname}`;
+        badge.className = 'px-2 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono text-[10px] font-extrabold tabular-nums';
+        btnLabel.textContent = 'LOGOUT';
+        btn.title = 'Logout dari Akun PRO';
+      } else {
+        let remSec = TRIAL_DURATION_SEC;
+        if (authState.trialExpired) {
+          remSec = 0;
+        } else if (authState.trialStartedAtMs) {
+          remSec = Math.max(0, TRIAL_DURATION_SEC - Math.floor((Date.now() - authState.trialStartedAtMs) / 1000));
+        }
+        const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
+        const ss = String(remSec % 60).padStart(2, '0');
+        badge.textContent = remSec <= 0 ? 'TRIAL HABIS' : `TRIAL ${mm}:${ss}`;
+        badge.className = remSec <= 60
+          ? 'px-2 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 font-mono text-[10px] font-extrabold tabular-nums'
+          : 'px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 font-mono text-[10px] font-extrabold tabular-nums';
+        btnLabel.textContent = 'LOGIN';
+        btn.title = 'Login Akun PRO';
+      }
+    }
+
+    function handleAuthHeaderBtn() {
+      if (authState.mode === 'pro') {
+        authState.mode = 'trial';
+        authState.loggedInUser = null;
+        saveAuthState();
+        updateAuthHeaderUI();
+        showToast('Logout berhasil. Kembali ke mode TRIAL.', 'zinc');
+      } else {
+        openUserLoginModal();
+      }
+    }
+
+    function openAdminPinModal() {
+      const modal = document.getElementById('admin-pin-modal');
+      const input = document.getElementById('admin-pin-input');
+      const err = document.getElementById('admin-pin-error');
+      if (err) err.classList.add('hidden');
+      if (input) input.value = '';
+      if (modal) modal.classList.remove('hidden');
+      setTimeout(() => input?.focus(), 50);
+    }
+
+    function closeAdminPinModal() {
+      document.getElementById('admin-pin-modal')?.classList.add('hidden');
+    }
+
+    function verifyAdminPin() {
+      const pin = (document.getElementById('admin-pin-input')?.value || '').trim();
+      const err = document.getElementById('admin-pin-error');
+      if (pin === ADMIN_PIN_CODE) {
+        closeAdminPinModal();
+        openAdminPanelModal();
+      } else {
+        if (err) err.classList.remove('hidden');
+      }
+    }
+
+    async function openAdminPanelModal() {
+      const modal = document.getElementById('admin-panel-modal');
+      const fbInput = document.getElementById('admin-firebase-url');
+      if (fbInput) fbInput.value = appState?.firebaseDbUrl || '';
+      if (modal) modal.classList.remove('hidden');
+      const remoteUsers = await fetchProUsersFromFirebase();
+      if (remoteUsers && remoteUsers.length > 0) {
+        saveLocalProUsers(remoteUsers);
+      }
+      renderAdminUsersList();
+    }
+
+    function closeAdminPanelModal() {
+      document.getElementById('admin-panel-modal')?.classList.add('hidden');
+    }
+
+    function renderAdminUsersList() {
+      const listEl = document.getElementById('admin-users-list');
+      const countEl = document.getElementById('admin-users-count');
+      const syncInfo = document.getElementById('admin-sync-info');
+      if (!listEl) return;
+      const users = getLocalProUsers();
+      if (countEl) countEl.textContent = `${users.length} akun`;
+      const fbUrl = (appState?.firebaseDbUrl || '').trim();
+      if (syncInfo) {
+        syncInfo.textContent = fbUrl.startsWith('https://')
+          ? 'Penyimpanan: Lokal + Cloud Firebase RTDB'
+          : 'Penyimpanan: Lokal Browser (localStorage)';
+      }
+      if (users.length === 0) {
+        listEl.innerHTML = '<div class="p-4 text-center text-xs text-zinc-500">Belum ada akun pelanggan PRO. Tambahkan di atas.</div>';
+        return;
+      }
+      listEl.innerHTML = users.map((u, idx) => `
+        <div class="px-3 py-2.5 flex items-center justify-between gap-2 text-xs">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-white font-mono">${escapeHtml(u.username)}</span>
+              <span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ${u.active !== false ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${u.active !== false ? 'AKTIF' : 'NONAKTIF'}</span>
+            </div>
+            <div class="text-[11px] text-zinc-400 font-mono">Pass: <span class="text-zinc-200">${escapeHtml(u.password)}</span>${u.note ? ` • ${escapeHtml(u.note)}` : ''}</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="adminToggleProUser(${idx})" class="px-2 py-1 rounded bg-[#1e1e22] hover:bg-[#27272c] text-[10px] font-semibold text-zinc-300">${u.active !== false ? 'Nonaktifkan' : 'Aktifkan'}</button>
+            <button type="button" onclick="adminDeleteProUser(${idx})" class="px-2 py-1 rounded bg-rose-500/15 hover:bg-rose-500/30 text-[10px] font-semibold text-rose-300">Hapus</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function adminAddProUser() {
+      const uEl = document.getElementById('admin-new-username');
+      const pEl = document.getElementById('admin-new-password');
+      const nEl = document.getElementById('admin-new-note');
+      const username = (uEl?.value || '').trim();
+      const password = (pEl?.value || '').trim();
+      const note = (nEl?.value || '').trim();
+      if (!username || !password) {
+        showToast('Username dan Password wajib diisi.', 'amber');
+        return;
+      }
+      const users = getLocalProUsers();
+      const existingIdx = users.findIndex(u => u.username.toLowerCase() === username.toLowerCase());
+      const record = { id: `pro_${Date.now()}`, username, password, note, active: true, createdAt: new Date().toISOString() };
+      if (existingIdx >= 0) users[existingIdx] = record;
+      else users.push(record);
+      saveLocalProUsers(users);
+      await syncProUsersToFirebase(users);
+      if (uEl) uEl.value = '';
+      if (pEl) pEl.value = '';
+      if (nEl) nEl.value = '';
+      renderAdminUsersList();
+      showToast(`Akun PRO "${username}" berhasil disimpan!`, 'emerald');
+    }
+
+    async function adminToggleProUser(idx) {
+      const users = getLocalProUsers();
+      if (!users[idx]) return;
+      users[idx].active = users[idx].active === false;
+      saveLocalProUsers(users);
+      await syncProUsersToFirebase(users);
+      renderAdminUsersList();
+    }
+
+    async function adminDeleteProUser(idx) {
+      const users = getLocalProUsers();
+      users.splice(idx, 1);
+      saveLocalProUsers(users);
+      await syncProUsersToFirebase(users);
+      renderAdminUsersList();
+    }
+
+    async function adminSaveFirebaseUrl() {
+      const url = (document.getElementById('admin-firebase-url')?.value || '').trim();
+      appState.firebaseDbUrl = url;
+      saveAndBroadcast(false);
+      const users = getLocalProUsers();
+      const ok = await syncProUsersToFirebase(users);
+      renderAdminUsersList();
+      showToast(ok ? 'Firebase URL disimpan & akun PRO disinkronkan!' : 'Firebase URL disimpan.', ok ? 'emerald' : 'zinc');
+    }
+
+    function adminResetTrial() {
+      authState.trialStartedAtMs = null;
+      authState.trialExpired = false;
+      saveAuthState();
+      updateAuthHeaderUI();
+      closeTrialExpiredModal();
+      showToast('Timer Trial 5 menit berhasil di-reset.', 'emerald');
+    }
+
+    function openUserLoginModal() {
+      document.getElementById('user-login-error')?.classList.add('hidden');
+      const uEl = document.getElementById('login-username-input');
+      const pEl = document.getElementById('login-password-input');
+      if (uEl) uEl.value = '';
+      if (pEl) pEl.value = '';
+      document.getElementById('user-login-modal')?.classList.remove('hidden');
+      setTimeout(() => uEl?.focus(), 50);
+    }
+
+    function closeUserLoginModal() {
+      document.getElementById('user-login-modal')?.classList.add('hidden');
+    }
+
+    async function submitProLogin() {
+      const username = (document.getElementById('login-username-input')?.value || '').trim();
+      const password = (document.getElementById('login-password-input')?.value || '').trim();
+      const errEl = document.getElementById('user-login-error');
+      let users = getLocalProUsers();
+      const remoteUsers = await fetchProUsersFromFirebase();
+      if (remoteUsers && remoteUsers.length > 0) {
+        users = remoteUsers;
+        saveLocalProUsers(remoteUsers);
+      }
+      const match = users.find(u => u.username === username && u.password === password && u.active !== false);
+      if (!match) {
+        if (errEl) errEl.classList.remove('hidden');
+        return;
+      }
+      authState.mode = 'pro';
+      authState.loggedInUser = { username: match.username, note: match.note || '', loggedInAt: Date.now() };
+      authState.trialExpired = false;
+      saveAuthState();
+      updateAuthHeaderUI();
+      closeUserLoginModal();
+      closeTrialExpiredModal();
+      showToast(`Login PRO berhasil! Selamat datang, ${match.username}.`, 'emerald');
+    }
+
+    function openTrialExpiredModal() {
+      document.getElementById('trial-expired-modal')?.classList.remove('hidden');
+    }
+
+    function closeTrialExpiredModal() {
+      document.getElementById('trial-expired-modal')?.classList.add('hidden');
+    }
+
+    loadAuthState();
     const syncChannel = ('BroadcastChannel' in window) ? new BroadcastChannel(CHANNEL_NAME) : null;
 
     const I18N_DICT = {
@@ -2922,6 +3410,7 @@
       appState.playback.previewCueId = cueId;
 
       if (autoStart) {
+        if (!ensureTrialStartedOrCheckLock()) return;
         if (appState.playback.status === 'running' && appState.playback.activeCueId && appState.playback.activeCueId !== cueId && appState.autoDelaySync !== true) {
           const prevCueObj = appState.items.find(i => i.id === appState.playback.activeCueId);
           if (prevCueObj) {
@@ -2966,6 +3455,7 @@
       }
 
       const nowMs = getSyncedNowMs();
+      if (appState.playback.status !== 'running' && !ensureTrialStartedOrCheckLock()) return;
       if (appState.playback.status === 'running') {
         appState.playback.pausedElapsedSec = getActiveCueElapsedSec(nowMs);
         appState.playback.status = 'paused';
@@ -3024,6 +3514,7 @@
         appState.playback.cueStartTimestamp = null;
         showToast('Roll Mode disabled.', 'zinc');
       } else {
+        if (!ensureTrialStartedOrCheckLock()) return;
         appState.playback.status = 'roll';
         appState.playback.cueStartTimestamp = null;
         showToast('Roll Mode active — synced to system wall clock.', 'emerald');
@@ -5372,6 +5863,18 @@
     }
 
     function updateRealtimeTick() {
+      if (authState.mode !== 'pro' && authState.trialStartedAtMs && !authState.trialExpired) {
+        const elapsedTrial = (Date.now() - authState.trialStartedAtMs) / 1000;
+        if (elapsedTrial >= TRIAL_DURATION_SEC) {
+          authState.trialExpired = true;
+          saveAuthState();
+          if (appState.playback.status === 'running' || appState.playback.status === 'roll') {
+            stopPlayback();
+          }
+          if (!isPopup && !forcedView) openTrialExpiredModal();
+        }
+      }
+      updateAuthHeaderUI();
       const syncedNowMs = getSyncedNowMs();
       const now = new Date(syncedNowMs);
       const wallHMS = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
