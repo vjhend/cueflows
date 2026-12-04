@@ -3900,7 +3900,8 @@
               vertical: 'top',
               horizontal: 'left'
             },
-            border: r >= headerRowIdx ? borderThin : undefined
+            border: r >= headerRowIdx ? borderThin : undefined,
+            numFmt: ws[addr].z || undefined
           };
         }
         rowHeights[r] = { hpt: Math.max(20, maxLines * 15 + 6) };
@@ -3937,6 +3938,45 @@
       const ws = XLSX.utils.aoa_to_sheet(normalizedData);
       const colWidths = colsMeta.map(c => c.width);
       ws['!cols'] = colWidths.map(wch => ({ wch }));
+
+      // Live Excel Time Formulas for Cuesheet
+      const startSecVal = ((timeStrToSeconds(appState.showStartTime) % 86400) + 86400) % 86400;
+      ws['D1'] = { t: 'n', v: startSecVal / 86400, z: 'hh:mm:ss' };
+      const csStartIdx = colsMeta.findIndex(c => c.key === 'start');
+      const csEndIdx = colsMeta.findIndex(c => c.key === 'end');
+      const csDurIdx = colsMeta.findIndex(c => c.key === 'dur');
+      const lastCsExcelRow = 3 + computed.length;
+      if (csDurIdx !== -1) {
+        const dCol = XLSX.utils.encode_col(csDurIdx);
+        ws['F1'] = { t: 'n', v: totalDurationSec / 86400, f: `SUM(${dCol}4:${dCol}${lastCsExcelRow})`, z: '[h]:mm:ss' };
+      }
+      let prevCsCueRow = null;
+      computed.forEach((item, idx) => {
+        const excelRow = 4 + idx;
+        if (item.type === 'milestone' && csStartIdx !== -1) {
+          const sCol = XLSX.utils.encode_col(csStartIdx);
+          const sFormula = prevCsCueRow && csEndIdx !== -1 ? `${XLSX.utils.encode_col(csEndIdx)}${prevCsCueRow}` : 'D1';
+          ws[`${sCol}${excelRow}`] = { t: 'n', v: (((item.schedStartSec % 86400) + 86400) % 86400) / 86400, f: sFormula, z: 'hh:mm:ss' };
+        } else if (item.type === 'cue') {
+          if (csDurIdx !== -1) {
+            const dCol = XLSX.utils.encode_col(csDurIdx);
+            ws[`${dCol}${excelRow}`] = { t: 'n', v: (Number(item.durationSec) || 0) / 86400, z: '[h]:mm:ss' };
+          }
+          if (csStartIdx !== -1) {
+            const sCol = XLSX.utils.encode_col(csStartIdx);
+            const sFormula = prevCsCueRow && csEndIdx !== -1 ? `${XLSX.utils.encode_col(csEndIdx)}${prevCsCueRow}` : 'D1';
+            ws[`${sCol}${excelRow}`] = { t: 'n', v: (((item.schedStartSec % 86400) + 86400) % 86400) / 86400, f: sFormula, z: 'hh:mm:ss' };
+          }
+          if (csEndIdx !== -1 && csStartIdx !== -1 && csDurIdx !== -1) {
+            const sCol = XLSX.utils.encode_col(csStartIdx);
+            const eCol = XLSX.utils.encode_col(csEndIdx);
+            const dCol = XLSX.utils.encode_col(csDurIdx);
+            ws[`${eCol}${excelRow}`] = { t: 'n', v: (((item.schedEndSec % 86400) + 86400) % 86400) / 86400, f: `MOD(${sCol}${excelRow}+${dCol}${excelRow},1)`, z: 'hh:mm:ss' };
+          }
+          prevCsCueRow = excelRow;
+        }
+      });
+
       applyExcelMultilineFormatting(ws, normalizedData, colWidths, 2);
       XLSX.utils.book_append_sheet(wb, ws, 'Cuesheet');
       const safeFilename = `${appState.showTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-cuesheet.xlsx`;
@@ -4013,6 +4053,37 @@
       const ws = XLSX.utils.aoa_to_sheet(normalizedData);
       const colWidths = [8, 11, 11, 11, 11, 10, 34, 28, 30, 30, 30, 30, 8, 10];
       ws['!cols'] = colWidths.map(wch => ({ wch }));
+
+      // Live Excel Time Formulas for Rundown (E1 = Start Time, C = Start, D = End, E = Dur, H1 = Total Runtime)
+      const rdStartSecVal = ((timeStrToSeconds(appState.showStartTime) % 86400) + 86400) % 86400;
+      const lastRdExcelRow = 3 + computed.length;
+      ws['E1'] = { t: 'n', v: rdStartSecVal / 86400, z: 'hh:mm:ss' };
+      ws['H1'] = {
+        t: 'n',
+        v: totalDurationSec / 86400,
+        f: `SUMIFS(E4:E${lastRdExcelRow},B4:B${lastRdExcelRow},"CUE",N4:N${lastRdExcelRow},"<>SKIPPED")`,
+        z: '[h]:mm:ss'
+      };
+      let prevRdCueRow = null;
+      computed.forEach((item, idx) => {
+        const excelRow = 4 + idx;
+        if (item.type === 'milestone') {
+          const sFormula = prevRdCueRow ? `D${prevRdCueRow}` : 'E1';
+          ws[`C${excelRow}`] = { t: 'n', v: (((item.schedStartSec % 86400) + 86400) % 86400) / 86400, f: sFormula, z: 'hh:mm:ss' };
+        } else if (item.type === 'cue') {
+          const sFormula = prevRdCueRow ? `D${prevRdCueRow}` : 'E1';
+          ws[`C${excelRow}`] = { t: 'n', v: (((item.schedStartSec % 86400) + 86400) % 86400) / 86400, f: sFormula, z: 'hh:mm:ss' };
+          ws[`D${excelRow}`] = {
+            t: 'n',
+            v: (((item.schedEndSec % 86400) + 86400) % 86400) / 86400,
+            f: `IF(N${excelRow}="SKIPPED",C${excelRow},MOD(C${excelRow}+E${excelRow},1))`,
+            z: 'hh:mm:ss'
+          };
+          ws[`E${excelRow}`] = { t: 'n', v: (Number(item.durationSec) || 0) / 86400, z: '[h]:mm:ss' };
+          prevRdCueRow = excelRow;
+        }
+      });
+
       applyExcelMultilineFormatting(ws, normalizedData, colWidths, 2);
 
       XLSX.utils.book_append_sheet(wb, ws, 'Rundown');
