@@ -433,9 +433,9 @@
                 <th class="py-2 px-2 w-28">Dur</th>
                 <th class="py-2 px-2 w-10">Tag</th>
                 <th class="py-2 px-2 min-w-[200px]">Segment Title & Presenter</th>
+                <th class="py-2 px-2 min-w-[140px]">Video / LED</th>
                 <th class="py-2 px-2 min-w-[140px]">Audio</th>
                 <th class="py-2 px-2 min-w-[140px]">Lighting</th>
-                <th class="py-2 px-2 min-w-[140px]">Video / LED</th>
                 <th class="py-2 px-2 min-w-[140px]">Stage</th>
                 <th class="py-2 px-2 w-20 text-center">Flags</th>
                 <th class="py-2 pr-3 pl-2 w-32 text-right">Actions</th>
@@ -806,15 +806,28 @@
       <div class="flex flex-wrap items-center justify-between gap-2 no-print">
         <div class="flex flex-wrap items-center gap-1.5">
           <button data-dept="all" class="dept-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white transition">All Departments</button>
+          <button data-dept="video" class="dept-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1e1e22] text-zinc-300 hover:bg-[#27272c] border border-[#2a2a30] transition">Video / LED</button>
           <button data-dept="audio" class="dept-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1e1e22] text-zinc-300 hover:bg-[#27272c] border border-[#2a2a30] transition">Audio</button>
           <button data-dept="lighting" class="dept-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1e1e22] text-zinc-300 hover:bg-[#27272c] border border-[#2a2a30] transition">Lighting</button>
-          <button data-dept="video" class="dept-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1e1e22] text-zinc-300 hover:bg-[#27272c] border border-[#2a2a30] transition">Video / LED</button>
           <button data-dept="stage" class="dept-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1e1e22] text-zinc-300 hover:bg-[#27272c] border border-[#2a2a30] transition">Stage</button>
         </div>
-        <div class="flex items-center gap-2">
-          <button onclick="exportRundownExcel()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-xs font-bold text-emerald-300 transition">Export Excel (.xlsx)</button>
-          <button onclick="exportRundownCSV()" class="px-3 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-xs font-semibold text-zinc-200 transition">Export CSV</button>
-          <button type="button" onclick="printCuesheet()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition cursor-pointer">Print Sheet</button>
+        <div class="flex flex-wrap items-center gap-2 relative">
+          <div class="relative">
+            <button id="btn-cs-cols-picker" type="button" onclick="toggleCuesheetColsPopover()" class="px-3 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-xs font-semibold text-zinc-200 flex items-center gap-1.5 transition">
+              <i data-lucide="columns-3" class="w-3.5 h-3.5 text-sky-400"></i>
+              <span id="label-cs-cols-count">Kolom (9/9)</span>
+            </button>
+            <div id="cs-cols-popover" class="hidden absolute right-0 top-full mt-2 w-60 bg-[#161618] border border-[#2a2a30] rounded-xl p-3 shadow-2xl z-50 flex flex-col gap-2">
+              <div class="flex items-center justify-between border-b border-[#2a2a30] pb-1.5">
+                <span class="text-[10px] font-mono font-bold uppercase text-zinc-400">Pilih Kolom Export</span>
+                <button type="button" onclick="resetCuesheetExportCols()" class="text-[10px] font-mono text-sky-400 hover:underline">Pilih Semua</button>
+              </div>
+              <div id="cs-cols-checkbox-list" class="grid grid-cols-2 gap-1.5 text-xs text-zinc-200"></div>
+            </div>
+          </div>
+          <button onclick="exportCuesheetExcel()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-xs font-bold text-emerald-300 transition">Export Excel (.xlsx)</button>
+          <button onclick="exportCuesheetCSV()" class="px-3 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-xs font-semibold text-zinc-200 transition">Export CSV</button>
+          <button type="button" onclick="printCuesheet()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition cursor-pointer">Export PDF / Print</button>
         </div>
       </div>
 
@@ -827,9 +840,9 @@
               <th class="py-2.5 px-3 w-24">End</th>
               <th class="py-2.5 px-3 w-24">Dur</th>
               <th class="py-2.5 px-3">Segment</th>
+              <th class="py-2.5 px-3 col-dept-video">Video / LED</th>
               <th class="py-2.5 px-3 col-dept-audio">Audio</th>
               <th class="py-2.5 px-3 col-dept-lighting">Lighting</th>
-              <th class="py-2.5 px-3 col-dept-video">Video / LED</th>
               <th class="py-2.5 px-3 col-dept-stage">Stage</th>
             </tr>
           </thead>
@@ -1309,6 +1322,7 @@
             blink: false
           }
         ],
+        cuesheetExportCols: ['cue', 'start', 'end', 'dur', 'segment', 'video', 'audio', 'lighting', 'stage'],
         stageBg: '#0b0b0d',
         items: [
           { id: 'grp-1', type: 'group', title: '01 // PRE-SHOW & DOORS' },
@@ -1430,6 +1444,7 @@
             if (typeof parsed.autoDelaySync !== 'boolean') parsed.autoDelaySync = false;
             if (!parsed.language) parsed.language = 'en';
             if (!parsed.fontFamily) parsed.fontFamily = 'Plus Jakarta Sans';
+            if (!Array.isArray(parsed.cuesheetExportCols)) parsed.cuesheetExportCols = ['cue', 'start', 'end', 'dur', 'segment', 'video', 'audio', 'lighting', 'stage'];
             if (parsed.playback && typeof parsed.playback.timerBoostPct !== 'number') parsed.playback.timerBoostPct = 0;
             if (!parsed.sponsorBanner) {
               parsed.sponsorBanner = {
@@ -2973,6 +2988,153 @@
     // =====================================================================
     // EXCEL / JSON / CSV EXPORT, IMPORT & PRINT
     // =====================================================================
+    const CUESHEET_EXPORT_COLUMNS = [
+      { key: 'cue', label: 'Cue #', width: 8 },
+      { key: 'start', label: 'Start', width: 11 },
+      { key: 'end', label: 'End', width: 11 },
+      { key: 'dur', label: 'Duration', width: 11 },
+      { key: 'segment', label: 'Segment & Presenter', width: 38 },
+      { key: 'video', label: 'Video / LED', width: 28 },
+      { key: 'audio', label: 'Audio', width: 28 },
+      { key: 'lighting', label: 'Lighting', width: 28 },
+      { key: 'stage', label: 'Stage', width: 28 }
+    ];
+
+    function getSelectedCuesheetCols() {
+      if (!Array.isArray(appState.cuesheetExportCols) || appState.cuesheetExportCols.length === 0) {
+        return CUESHEET_EXPORT_COLUMNS.map(c => c.key);
+      }
+      return appState.cuesheetExportCols;
+    }
+
+    function toggleCuesheetColsPopover() {
+      const pop = document.getElementById('cs-cols-popover');
+      if (!pop) return;
+      pop.classList.toggle('hidden');
+      renderCuesheetColsCheckboxes();
+    }
+
+    function toggleCuesheetExportCol(colKey, checked) {
+      const current = new Set(getSelectedCuesheetCols());
+      if (checked) {
+        current.add(colKey);
+      } else {
+        if (current.size <= 1) {
+          showToast('Minimal 1 kolom harus dipilih untuk export.', 'amber');
+          renderCuesheetColsCheckboxes();
+          return;
+        }
+        current.delete(colKey);
+      }
+      appState.cuesheetExportCols = CUESHEET_EXPORT_COLUMNS.map(c => c.key).filter(k => current.has(k));
+      saveAndBroadcast(false);
+      renderCuesheetColsCheckboxes();
+    }
+
+    function resetCuesheetExportCols() {
+      appState.cuesheetExportCols = CUESHEET_EXPORT_COLUMNS.map(c => c.key);
+      saveAndBroadcast(false);
+      renderCuesheetColsCheckboxes();
+    }
+
+    function renderCuesheetColsCheckboxes() {
+      const selected = new Set(getSelectedCuesheetCols());
+      const countEl = document.getElementById('label-cs-cols-count');
+      if (countEl) countEl.textContent = `Kolom (${selected.size}/${CUESHEET_EXPORT_COLUMNS.length})`;
+
+      const listEl = document.getElementById('cs-cols-checkbox-list');
+      if (!listEl) return;
+      listEl.innerHTML = CUESHEET_EXPORT_COLUMNS.map(col => `
+        <label class="flex items-center gap-1.5 cursor-pointer py-0.5">
+          <input type="checkbox" ${selected.has(col.key) ? 'checked' : ''} onchange="toggleCuesheetExportCol('${col.key}', this.checked)" class="rounded accent-emerald-500" />
+          <span class="truncate text-[11px]">${escapeHtml(col.label)}</span>
+        </label>
+      `).join('');
+    }
+
+    function getCuesheetCellValue(item, colKey) {
+      if (item.type === 'group') {
+        return colKey === 'segment' ? `[GROUP] ${item.title}` : '';
+      }
+      if (item.type === 'milestone') {
+        if (colKey === 'cue') return 'FLAG';
+        if (colKey === 'start') return secondsToHMS(item.effStartSec);
+        if (colKey === 'segment') return item.title || '';
+        return '';
+      }
+      switch (colKey) {
+        case 'cue': return item.cueNumber || '';
+        case 'start': return secondsToHMS(item.effStartSec);
+        case 'end': return secondsToHMS(item.effEndSec);
+        case 'dur': return formatDurationHHMMSS(item.durationSec);
+        case 'segment': return item.subtitle ? `${item.title}\n${item.subtitle}` : (item.title || '');
+        case 'audio': return item.notes?.audio || '';
+        case 'lighting': return item.notes?.lighting || '';
+        case 'video': return item.notes?.video || '';
+        case 'stage': return item.notes?.stage || '';
+        default: return '';
+      }
+    }
+
+    function exportCuesheetExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Excel library loading, please try again shortly.', 'amber');
+        return;
+      }
+      const selectedKeys = getSelectedCuesheetCols();
+      const colsMeta = CUESHEET_EXPORT_COLUMNS.filter(c => selectedKeys.includes(c.key));
+      const { computed, totalDurationSec } = computeSchedule();
+
+      const sheetData = [
+        ['SHOW TITLE', appState.showTitle, 'START', appState.showStartTime, 'RUNTIME', secondsToHMS(totalDurationSec)],
+        [],
+        colsMeta.map(c => c.label)
+      ];
+
+      computed.forEach(item => {
+        if (item.type === 'group') {
+          const row = colsMeta.map((c, idx) => (c.key === 'segment' || (idx === 0 && !selectedKeys.includes('segment'))) ? `[GROUP] ${item.title}` : '');
+          sheetData.push(row);
+        } else {
+          sheetData.push(colsMeta.map(c => getCuesheetCellValue(item, c.key)));
+        }
+      });
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(sheetData);
+      ws['!cols'] = colsMeta.map(c => ({ wch: c.width }));
+      XLSX.utils.book_append_sheet(wb, ws, 'Cuesheet');
+      const safeFilename = `${appState.showTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-cuesheet.xlsx`;
+      XLSX.writeFile(wb, safeFilename);
+      showToast(`Cuesheet (${colsMeta.length} kolom) exported ke Excel!`, 'emerald');
+    }
+
+    function exportCuesheetCSV() {
+      const selectedKeys = getSelectedCuesheetCols();
+      const colsMeta = CUESHEET_EXPORT_COLUMNS.filter(c => selectedKeys.includes(c.key));
+      const { computed } = computeSchedule();
+
+      const rows = [colsMeta.map(c => `"${c.label.replace(/"/g, '""')}"`).join(',')];
+      computed.forEach(item => {
+        const vals = colsMeta.map(c => {
+          const val = (item.type === 'group' && c.key !== 'segment' && !selectedKeys.includes('segment') && colsMeta[0].key === c.key)
+            ? `[GROUP] ${item.title}`
+            : getCuesheetCellValue(item, c.key);
+          return `"${String(val).replace(/"/g, '""')}"`;
+        });
+        rows.push(vals.join(','));
+      });
+
+      const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${appState.showTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-cuesheet.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Cuesheet (${colsMeta.length} kolom) exported ke CSV!`, 'emerald');
+    }
+
     function exportRundownExcel() {
       if (typeof XLSX === 'undefined') {
         showToast('Excel library loading, please try again shortly.', 'amber');
@@ -3026,32 +3188,45 @@
 
     function printCuesheet() {
       const { computed, totalDurationSec } = computeSchedule();
-      const showCol = (dept) => cuesheetDeptFilter === 'all' || cuesheetDeptFilter === dept;
+      const selectedKeys = getSelectedCuesheetCols();
+      const colsMeta = CUESHEET_EXPORT_COLUMNS.filter(c => selectedKeys.includes(c.key));
+      const colCount = Math.max(1, colsMeta.length);
+
+      const thHtml = colsMeta.map(col => {
+        if (col.key === 'cue') return '<th style="width:42px;text-align:center;">Cue</th>';
+        if (['start', 'end', 'dur'].includes(col.key)) return `<th style="width:68px;">${escapeHtml(col.label)}</th>`;
+        return `<th>${escapeHtml(col.label)}</th>`;
+      }).join('');
 
       const rowsHtml = computed.map(item => {
         if (item.type === 'group') {
-          return `<tr style="background:#f4f4f5;font-weight:800;"><td colspan="9" style="padding:8px 10px;border:1px solid #d4d4d8;text-transform:uppercase;font-size:11px;letter-spacing:0.04em;">${escapeHtml(item.title)}</td></tr>`;
+          return `<tr style="background:#f4f4f5;font-weight:800;"><td colspan="${colCount}" style="padding:8px 10px;border:1px solid #d4d4d8;text-transform:uppercase;font-size:11px;letter-spacing:0.04em;">${escapeHtml(item.title)}</td></tr>`;
         }
         if (item.type === 'milestone') {
-          return `<tr style="background:#f0f9ff;font-weight:700;"><td style="padding:6px 10px;border:1px solid #d4d4d8;font-family:monospace;font-size:11px;">FLAG</td><td style="padding:6px 10px;border:1px solid #d4d4d8;font-family:monospace;font-size:11px;">${secondsToHMS(item.effStartSec)}</td><td colspan="7" style="padding:6px 10px;border:1px solid #d4d4d8;font-size:11px;">${escapeHtml(item.title)}</td></tr>`;
+          return `<tr style="background:#f0f9ff;font-weight:700;"><td colspan="${colCount}" style="padding:6px 10px;border:1px solid #d4d4d8;font-family:monospace;font-size:11px;">FLAG • ${secondsToHMS(item.effStartSec)} — ${escapeHtml(item.title)}</td></tr>`;
         }
 
-        return `
-          <tr style="${item.skip ? 'opacity:0.45;' : ''}">
-            <td style="padding:7px 8px;border:1px solid #d4d4d8;font-family:monospace;font-weight:700;text-align:center;">${escapeHtml(item.cueNumber || '')}</td>
-            <td style="padding:7px 8px;border:1px solid #d4d4d8;font-family:monospace;white-space:nowrap;">${secondsToHMS(item.effStartSec)}</td>
-            <td style="padding:7px 8px;border:1px solid #d4d4d8;font-family:monospace;white-space:nowrap;">${secondsToHMS(item.effEndSec)}</td>
-            <td style="padding:7px 8px;border:1px solid #d4d4d8;font-family:monospace;white-space:nowrap;">${formatDurationHHMMSS(item.durationSec)}</td>
-            <td style="padding:7px 8px;border:1px solid #d4d4d8;">
-              <div style="font-weight:700;font-size:12px;">${escapeHtml(item.title)}</div>
-              ${item.subtitle ? `<div style="color:#3f3f46;font-size:11px;margin-top:3px;white-space:pre-line;line-height:1.4;">${escapeHtml(item.subtitle)}</div>` : ''}
-            </td>
-            ${showCol('audio') ? `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-size:11px;vertical-align:top;">${escapeHtml(item.notes?.audio || '—')}</td>` : ''}
-            ${showCol('lighting') ? `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-size:11px;vertical-align:top;">${escapeHtml(item.notes?.lighting || '—')}</td>` : ''}
-            ${showCol('video') ? `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-size:11px;vertical-align:top;">${escapeHtml(item.notes?.video || '—')}</td>` : ''}
-            ${showCol('stage') ? `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-size:11px;vertical-align:top;">${escapeHtml(item.notes?.stage || '—')}</td>` : ''}
-          </tr>
-        `;
+        const tdsHtml = colsMeta.map(col => {
+          if (col.key === 'cue') {
+            return `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-family:monospace;font-weight:700;text-align:center;">${escapeHtml(item.cueNumber || '')}</td>`;
+          }
+          if (col.key === 'start') {
+            return `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-family:monospace;white-space:nowrap;">${secondsToHMS(item.effStartSec)}</td>`;
+          }
+          if (col.key === 'end') {
+            return `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-family:monospace;white-space:nowrap;">${secondsToHMS(item.effEndSec)}</td>`;
+          }
+          if (col.key === 'dur') {
+            return `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-family:monospace;white-space:nowrap;">${formatDurationHHMMSS(item.durationSec)}</td>`;
+          }
+          if (col.key === 'segment') {
+            return `<td style="padding:7px 8px;border:1px solid #d4d4d8;"><div style="font-weight:700;font-size:12px;">${escapeHtml(item.title)}</div>${item.subtitle ? `<div style="color:#3f3f46;font-size:11px;margin-top:3px;white-space:pre-line;line-height:1.4;">${escapeHtml(item.subtitle)}</div>` : ''}</td>`;
+          }
+          const noteVal = item.notes?.[col.key] || '—';
+          return `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-size:11px;vertical-align:top;">${escapeHtml(noteVal)}</td>`;
+        }).join('');
+
+        return `<tr style="${item.skip ? 'opacity:0.45;' : ''}">${tdsHtml}</tr>`;
       }).join('');
 
       const printDocHtml = `
@@ -3075,7 +3250,7 @@
           <div class="header">
             <div>
               <h1 class="title">${escapeHtml(appState.showTitle)} — PRODUCTION CUESHEET</h1>
-              <div style="font-size:11px;color:#52525b;margin-top:2px;">Filter: ${cuesheetDeptFilter.toUpperCase()}</div>
+              <div style="font-size:11px;color:#52525b;margin-top:2px;">Columns (${colCount}): ${escapeHtml(colsMeta.map(c => c.label).join(', '))}</div>
             </div>
             <div class="meta">
               <div>START: <strong>${escapeHtml(appState.showStartTime)}</strong> | RUNTIME: <strong>${secondsToHMS(totalDurationSec)}</strong></div>
@@ -3084,17 +3259,7 @@
           </div>
           <table>
             <thead>
-              <tr>
-                <th style="width:42px;text-align:center;">Cue</th>
-                <th style="width:68px;">Start</th>
-                <th style="width:68px;">End</th>
-                <th style="width:68px;">Dur</th>
-                <th>Segment</th>
-                ${showCol('audio') ? '<th>Audio</th>' : ''}
-                ${showCol('lighting') ? '<th>Lighting</th>' : ''}
-                ${showCol('video') ? '<th>Video / LED</th>' : ''}
-                ${showCol('stage') ? '<th>Stage</th>' : ''}
-              </tr>
+              <tr>${thHtml}</tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
           </table>
@@ -3693,6 +3858,7 @@
       renderEditorTable(computed);
       renderOperatorCueList(computed);
       renderCuesheetTable(computed);
+      renderCuesheetColsCheckboxes();
       renderBackstageSchedule(computed);
       renderTimelineBlocks(computed);
       renderQuickTemplatesButtons();
@@ -3810,16 +3976,16 @@
             </td>
 
             <td class="py-2 px-2 align-top">
+              <textarea rows="2" placeholder="Video / LED..." onchange="updateItemField('${item.id}', 'notes.video', this.value)"
+                class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 resize-none leading-snug">${escapeHtml(item.notes?.video || '')}</textarea>
+            </td>
+            <td class="py-2 px-2 align-top">
               <textarea rows="2" placeholder="Audio..." onchange="updateItemField('${item.id}', 'notes.audio', this.value)"
                 class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 resize-none leading-snug">${escapeHtml(item.notes?.audio || '')}</textarea>
             </td>
             <td class="py-2 px-2 align-top">
               <textarea rows="2" placeholder="Lighting..." onchange="updateItemField('${item.id}', 'notes.lighting', this.value)"
                 class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 resize-none leading-snug">${escapeHtml(item.notes?.lighting || '')}</textarea>
-            </td>
-            <td class="py-2 px-2 align-top">
-              <textarea rows="2" placeholder="Video / LED..." onchange="updateItemField('${item.id}', 'notes.video', this.value)"
-                class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 resize-none leading-snug">${escapeHtml(item.notes?.video || '')}</textarea>
             </td>
             <td class="py-2 px-2 align-top">
               <textarea rows="2" placeholder="Stage..." onchange="updateItemField('${item.id}', 'notes.stage', this.value)"
@@ -3941,9 +4107,9 @@
               <div class="font-bold text-white">${escapeHtml(item.title)}</div>
               <div class="text-zinc-300 text-[11px] whitespace-pre-line leading-relaxed mt-1">${escapeHtml(item.subtitle || '')}</div>
             </td>
+            <td class="py-3 px-3 text-zinc-300 align-top" style="display:${showCol('video') ? '' : 'none'}">${escapeHtml(item.notes?.video || '—')}</td>
             <td class="py-3 px-3 text-zinc-300 align-top" style="display:${showCol('audio') ? '' : 'none'}">${escapeHtml(item.notes?.audio || '—')}</td>
             <td class="py-3 px-3 text-zinc-300 align-top" style="display:${showCol('lighting') ? '' : 'none'}">${escapeHtml(item.notes?.lighting || '—')}</td>
-            <td class="py-3 px-3 text-zinc-300 align-top" style="display:${showCol('video') ? '' : 'none'}">${escapeHtml(item.notes?.video || '—')}</td>
             <td class="py-3 px-3 text-zinc-300 align-top" style="display:${showCol('stage') ? '' : 'none'}">${escapeHtml(item.notes?.stage || '—')}</td>
           </tr>
         `;
