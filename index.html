@@ -496,7 +496,7 @@
           <table class="w-full text-left border-collapse min-w-[980px]">
             <thead class="bg-[#141417] sticky top-0 z-10 border-b border-[#2a2a30] text-[10px] font-mono uppercase tracking-wider text-zinc-400">
               <tr>
-                <th class="py-2 pl-3 pr-1 w-14">Order</th>
+                <th class="py-2 pl-2 pr-1 w-24">Order</th>
                 <th class="py-2 px-2 w-14 text-center">#</th>
                 <th class="py-2 px-2 w-24">Start</th>
                 <th class="py-2 px-2 w-24">End</th>
@@ -3123,6 +3123,38 @@
       saveAndBroadcast(true);
     }
 
+    function changeItemType(id, newType) {
+      const item = appState.items.find(i => i.id === id);
+      if (!item || item.type === newType) return;
+
+      item.type = newType;
+      if (newType === 'cue') {
+        if (!item.cueNumber) {
+          item.cueNumber = String(appState.items.filter(x => x.type === 'cue').length);
+        }
+        if (typeof item.durationSec !== 'number' || item.durationSec <= 0) item.durationSec = 300;
+        if (!item.color) item.color = 'emerald';
+        if (!item.notes) item.notes = { video: '', audio: '', lighting: '', stage: '' };
+        if (typeof item.isPublic !== 'boolean') item.isPublic = true;
+        if (typeof item.skip !== 'boolean') item.skip = false;
+      } else {
+        if (appState.playback.activeCueId === id) {
+          const nextPlayable = appState.items.find(i => i.type === 'cue' && !i.skip && i.id !== id);
+          appState.playback.activeCueId = nextPlayable ? nextPlayable.id : null;
+          appState.playback.status = 'stopped';
+          appState.playback.cueStartTimestamp = null;
+          appState.playback.pausedElapsedSec = 0;
+        }
+        if (appState.playback.previewCueId === id) {
+          appState.playback.previewCueId = appState.playback.activeCueId;
+        }
+      }
+
+      saveAndBroadcast(true);
+      const labelMap = { cue: 'CUE', group: 'GROUP', milestone: 'FLAG' };
+      showToast(`Mode baris diubah ke ${labelMap[newType] || newType.toUpperCase()}`, 'emerald');
+    }
+
     let dragSrcIndex = null;
 
     function enableRowDrag(handleEl) {
@@ -4748,10 +4780,14 @@
           return `
             <tr ondragstart="onRowDragStart(event, ${index})" ondragover="onRowDragOver(event, ${index})" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event, ${index})" ondragend="onRowDragEnd(event)" class="bg-[#1b1b1f] border-y border-[#2a2a30]">
               <td class="py-2 pl-2 pr-1">
-                <div class="flex items-center gap-0.5">
+                <div class="flex items-center gap-1">
                   <span onmousedown="enableRowDrag(this)" title="Tarik untuk pindah posisi" class="p-1 cursor-grab active:cursor-grabbing text-zinc-500 hover:text-emerald-400"><i data-lucide="grip-vertical" class="w-3.5 h-3.5"></i></span>
-                  <button onclick="moveItem(${index}, -1)" class="p-1 hover:bg-[#27272c] rounded text-zinc-400 hover:text-white"><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i></button>
-                  <button onclick="moveItem(${index}, 1)" class="p-1 hover:bg-[#27272c] rounded text-zinc-400 hover:text-white"><i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></button>
+                  <select onchange="changeItemType('${item.id}', this.value)" title="Ubah mode baris (Flag / Group / Cue)"
+                    class="bg-[#101012] border border-[#2a2a30] rounded px-1 py-0.5 font-mono text-[10px] font-bold text-amber-300 focus:outline-none cursor-pointer">
+                    <option value="cue">CUE</option>
+                    <option value="group" selected>GROUP</option>
+                    <option value="milestone">FLAG</option>
+                  </select>
                 </div>
               </td>
               <td colspan="11" class="py-2 px-2">
@@ -4774,10 +4810,14 @@
           return `
             <tr ondragstart="onRowDragStart(event, ${index})" ondragover="onRowDragOver(event, ${index})" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event, ${index})" ondragend="onRowDragEnd(event)" class="bg-sky-950/20 border-y border-sky-900/40">
               <td class="py-1.5 pl-2 pr-1">
-                <div class="flex items-center gap-0.5">
+                <div class="flex items-center gap-1">
                   <span onmousedown="enableRowDrag(this)" title="Tarik untuk pindah posisi" class="p-1 cursor-grab active:cursor-grabbing text-zinc-500 hover:text-emerald-400"><i data-lucide="grip-vertical" class="w-3.5 h-3.5"></i></span>
-                  <button onclick="moveItem(${index}, -1)" class="p-1 hover:bg-[#27272c] rounded text-zinc-400 hover:text-white"><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i></button>
-                  <button onclick="moveItem(${index}, 1)" class="p-1 hover:bg-[#27272c] rounded text-zinc-400 hover:text-white"><i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></button>
+                  <select onchange="changeItemType('${item.id}', this.value)" title="Ubah mode baris (Flag / Group / Cue)"
+                    class="bg-[#101012] border border-[#2a2a30] rounded px-1 py-0.5 font-mono text-[10px] font-bold text-sky-300 focus:outline-none cursor-pointer">
+                    <option value="cue">CUE</option>
+                    <option value="group">GROUP</option>
+                    <option value="milestone" selected>FLAG</option>
+                  </select>
                 </div>
               </td>
               <td class="py-1.5 px-2 font-mono text-[11px] text-sky-400">FLAG</td>
@@ -4809,10 +4849,14 @@
         return `
           <tr ondragstart="onRowDragStart(event, ${index})" ondragover="onRowDragOver(event, ${index})" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event, ${index})" ondragend="onRowDragEnd(event)" class="${rowBg} transition-colors group">
             <td class="py-2 pl-2 pr-1 align-top">
-              <div class="flex items-center gap-0.5 mt-1">
+              <div class="flex items-center gap-1 mt-1">
                 <span onmousedown="enableRowDrag(this)" title="Tarik untuk pindah posisi" class="p-1 cursor-grab active:cursor-grabbing text-zinc-500 hover:text-emerald-400"><i data-lucide="grip-vertical" class="w-3.5 h-3.5"></i></span>
-                <button onclick="moveItem(${index}, -1)" class="p-1 hover:bg-[#27272c] rounded text-zinc-500 hover:text-white"><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i></button>
-                <button onclick="moveItem(${index}, 1)" class="p-1 hover:bg-[#27272c] rounded text-zinc-500 hover:text-white"><i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></button>
+                <select onchange="changeItemType('${item.id}', this.value)" title="Ubah mode baris (Flag / Group / Cue)"
+                  class="bg-[#101012] border border-[#2a2a30] rounded px-1 py-0.5 font-mono text-[10px] font-bold text-zinc-300 focus:outline-none cursor-pointer">
+                  <option value="cue" selected>CUE</option>
+                  <option value="group">GROUP</option>
+                  <option value="milestone">FLAG</option>
+                </select>
               </div>
             </td>
 
@@ -4950,7 +4994,7 @@
               </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              ${isLiveOnAir ? `<span class="px-2 py-0.5 rounded bg-red-600 text-white font-mono text-[10px] font-extrabold animate-pulse">ON AIR</span><span id="op-list-active-rem" class="px-2 py-0.5 rounded bg-red-950/90 border border-red-500/50 text-red-200 font-mono text-[11px] font-extrabold tabular-nums">--:--</span><span id="op-list-active-end" class="px-2 py-0.5 rounded bg-[#101012] border border-[#2a2a30] text-zinc-300 font-mono text-[10px] font-bold tabular-nums">END ${secondsToHMS(item.schedEndSec)}</span>` : (isPreview ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono text-[10px] font-bold">PREVIEW</span>' : (isCurrent ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-[10px] font-bold">PAUSED</span>' : ''))}
+              ${isLiveOnAir ? `<span class="px-2 py-0.5 rounded bg-red-600 text-white font-mono text-[10px] font-extrabold animate-pulse">ON AIR</span><span id="op-list-active-rem" class="px-2 py-0.5 rounded bg-red-950/90 border border-red-500/50 text-red-200 font-mono text-[11px] font-extrabold tabular-nums">--:--</span><div class="flex flex-col font-mono text-[10px] leading-tight tabular-nums bg-[#101012] border border-[#2a2a30] rounded px-2 py-0.5 shrink-0"><span id="op-list-active-real-start" class="text-zinc-300 font-semibold">START --:--:--</span><span id="op-list-active-end" class="text-rose-300 font-bold">END --:--:--</span></div>` : (isPreview ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono text-[10px] font-bold">PREVIEW</span>' : (isCurrent ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-[10px] font-bold">PAUSED</span>' : ''))}
               <button onclick="event.stopPropagation(); loadCue('${item.id}', true)"
                 class="px-2.5 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-emerald-600 text-zinc-300 hover:text-white text-xs font-bold transition">
                 GO
@@ -5417,6 +5461,16 @@
       const opListActiveRem = document.getElementById('op-list-active-rem');
       if (opListActiveRem) {
         opListActiveRem.textContent = formattedCountdown;
+      }
+      const opListRealStart = document.getElementById('op-list-active-real-start');
+      const opListRealEnd = document.getElementById('op-list-active-end');
+      if (opListRealStart && opListRealEnd && activeCue) {
+        const realStartSec = (appState.playback.status === 'running' && appState.playback.cueStartTimestamp)
+          ? getWallClockSecondsOfDay(appState.playback.cueStartTimestamp)
+          : activeCue.effStartSec;
+        const realEndSec = ((Math.floor(nowSecondsOfDay + remainingSec) % 86400) + 86400) % 86400;
+        opListRealStart.textContent = `START ${secondsToHMS(realStartSec)}`;
+        opListRealEnd.textContent = `END ${secondsToHMS(realEndSec)}`;
       }
       document.getElementById('op-now-status-pill').textContent = `${appState.playback.status.toUpperCase()} • CUE ${activeCue ? (activeCue.cueNumber || '') : '-'}`;
       document.getElementById('op-now-times').textContent = activeCue ? `${secondsToHMS(activeCue.schedStartSec)} → ${secondsToHMS(activeCue.schedEndSec)}` : '--:--:--';
