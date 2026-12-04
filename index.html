@@ -640,19 +640,19 @@
     <!-- 2. OPERATOR VIEW (Strict 16:9 Live Stage Monitor + Right Editor)    -->
     <!-- =================================================================== -->
     <section id="view-operator" class="view-section hidden flex-1 flex-col lg:flex-row overflow-hidden p-3 sm:p-4 gap-4">
-      <!-- Left Column: Strict 16:9 Live Stage Monitor, NOW Card & NEXT Card -->
-      <div class="w-full lg:w-[460px] xl:w-[520px] flex flex-col gap-3 shrink-0 overflow-y-auto pr-0.5">
-        <div id="op-delay-banner" class="hidden px-3 py-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-xs font-extrabold text-center">RUNNING +00:00 DELAY</div>
-        <div id="op-preview-banner" class="hidden px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-between gap-2">
+      <!-- Left Column: Compact 16:9 Live Stage Monitor, NOW Card & NEXT Card (No-Scroll Fit) -->
+      <div class="w-full lg:w-[400px] xl:w-[430px] flex flex-col gap-2 shrink-0 overflow-y-auto pr-0.5">
+        <div id="op-delay-banner" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-[10px] font-extrabold text-center shrink-0">RUNNING +00:00 DELAY</div>
+        <div id="op-preview-banner" class="hidden px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-between gap-2 shrink-0">
           <div class="min-w-0">
-            <div class="text-[9px] font-mono font-extrabold text-emerald-400 uppercase">PREVIEW STANDBY (STAGE TIDAK BERUBAH)</div>
-            <div id="op-preview-title" class="text-xs font-bold text-white truncate">—</div>
+            <div class="text-[8px] font-mono font-extrabold text-emerald-400 uppercase">PREVIEW STANDBY</div>
+            <div id="op-preview-title" class="text-[11px] font-bold text-white truncate">—</div>
           </div>
-          <button type="button" onclick="takePreviewToStage()" class="px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-mono text-[10px] font-extrabold shrink-0 transition">START ON AIR</button>
+          <button type="button" onclick="takePreviewToStage()" class="px-2 py-1 rounded bg-red-600 hover:bg-red-500 text-white font-mono text-[10px] font-extrabold shrink-0 transition">START ON AIR</button>
         </div>
 
-        <!-- STRICT 16:9 EMBEDDED LIVE STAGE TIMER MONITOR PANEL -->
-        <div id="op-live-stage-monitor" class="monitor-16-9 bg-[#0b0b0d] border-2 border-emerald-500/35 rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between shadow-xl relative overflow-hidden transition-colors duration-200 shrink-0">
+        <!-- STRICT 16:9 EMBEDDED LIVE STAGE TIMER MONITOR PANEL (Compact Height) -->
+        <div id="op-live-stage-monitor" class="monitor-16-9 max-w-[330px] mx-auto bg-[#0b0b0d] border-2 border-emerald-500/35 rounded-xl p-2 flex flex-col justify-between shadow-xl relative overflow-hidden transition-colors duration-200 shrink-0">
           <!-- Monitor Top Bar -->
           <div class="flex items-center justify-between gap-1.5 z-10 shrink-0">
             <div class="flex items-center gap-1.5 min-w-0">
@@ -734,58 +734,58 @@
           </div>
         </div>
 
-        <!-- NOW Card (Operator Control & Department Notes) -->
-        <div class="bg-[#161618] border border-[#2a2a30] rounded-2xl p-4 flex flex-col gap-3">
+        <!-- NOW Card (Compact Operator Control & Department Notes) -->
+        <div class="bg-[#161618] border border-[#2a2a30] rounded-xl p-2.5 flex flex-col gap-1.5 shrink-0">
           <div class="flex items-center justify-between">
-            <span id="op-now-status-pill" class="px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-400 font-mono text-xs font-extrabold">STOPPED • CUE 2</span>
-            <span id="op-now-times" class="font-mono text-xs text-zinc-400 tabular-nums">09:15:00 → 09:18:00</span>
+            <span id="op-now-status-pill" class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-mono text-[10px] font-extrabold">STOPPED • CUE 2</span>
+            <span id="op-now-times" class="font-mono text-[10px] text-zinc-400 tabular-nums">09:15:00 → 09:18:00</span>
           </div>
 
-          <div>
-            <h2 id="op-now-title" class="text-xl font-extrabold text-white leading-tight">Opening Title Sequence</h2>
-            <p id="op-now-subtitle" class="text-xs text-zinc-400 mt-0.5">Broadcast Opener</p>
+          <div class="min-w-0">
+            <h2 id="op-now-title" class="text-sm font-extrabold text-white leading-tight truncate">Opening Title Sequence</h2>
+            <p id="op-now-subtitle" class="text-[11px] text-zinc-400 truncate">Broadcast Opener</p>
           </div>
 
-          <div class="flex items-center justify-between bg-[#101012] border border-[#2a2a30] rounded-xl px-3 py-2">
-            <button onclick="adjustActiveCueTime(-60)" class="px-3 py-2 rounded-lg bg-[#1e1e22] hover:bg-amber-500/20 text-amber-300 font-mono text-sm font-bold">-1m</button>
-            <div id="op-countdown" class="font-mono text-4xl xl:text-5xl font-extrabold tabular-nums tracking-tighter text-emerald-400">03:00</div>
-            <button onclick="adjustActiveCueTime(60)" class="px-3 py-2 rounded-lg bg-[#1e1e22] hover:bg-emerald-500/20 text-emerald-300 font-mono text-sm font-bold">+1m</button>
+          <div class="flex items-center justify-between bg-[#101012] border border-[#2a2a30] rounded-lg px-2 py-1">
+            <button onclick="adjustActiveCueTime(-60)" class="px-2.5 py-1 rounded bg-[#1e1e22] hover:bg-amber-500/20 text-amber-300 font-mono text-xs font-bold">-1m</button>
+            <div id="op-countdown" class="font-mono text-3xl font-extrabold tabular-nums tracking-tighter text-emerald-400 leading-none">03:00</div>
+            <button onclick="adjustActiveCueTime(60)" class="px-2.5 py-1 rounded bg-[#1e1e22] hover:bg-emerald-500/20 text-emerald-300 font-mono text-xs font-bold">+1m</button>
           </div>
 
-          <div class="w-full h-2 bg-[#101012] rounded-full overflow-hidden">
+          <div class="w-full h-1.5 bg-[#101012] rounded-full overflow-hidden">
             <div id="op-progress-bar" class="h-full bg-emerald-500 transition-all duration-200" style="width: 0%"></div>
           </div>
 
-          <div class="flex justify-between font-mono text-[11px] text-zinc-400">
+          <div class="flex justify-between items-center font-mono text-[10px] text-zinc-400">
             <span id="op-elapsed-label">Elapsed: 00:00:00</span>
-            <span class="inline-flex items-center gap-1">Dur: <input id="op-duration-input" type="text" value="00:03:00" title="Edit durasi cue aktif (HH:MM:SS atau MM:SS)" onchange="updateActiveCueDuration(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}" class="bg-[#101012] border border-[#2a2a30] focus:border-emerald-500 rounded px-1.5 py-0.5 w-20 text-center font-mono text-[11px] font-bold text-emerald-400 focus:outline-none tabular-nums" style="user-select: text;" /></span>
+            <span class="inline-flex items-center gap-1">Dur: <input id="op-duration-input" type="text" value="00:03:00" title="Edit durasi cue aktif (HH:MM:SS atau MM:SS)" onchange="updateActiveCueDuration(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}" class="bg-[#101012] border border-[#2a2a30] focus:border-emerald-500 rounded px-1.5 py-0 w-16 text-center font-mono text-[10px] font-bold text-emerald-400 focus:outline-none tabular-nums" style="user-select: text;" /></span>
           </div>
 
-          <!-- Big Touch Transport Triggers -->
-          <div class="grid grid-cols-3 gap-2 pt-1">
-            <button onclick="togglePlayPause()" class="py-2.5 rounded-xl bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-white font-extrabold text-xs transition">
+          <!-- Compact Transport Triggers -->
+          <div class="grid grid-cols-3 gap-1.5">
+            <button onclick="togglePlayPause()" class="py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-white font-extrabold text-[11px] transition">
               <span id="op-pause-label">START</span>
             </button>
-            <button onclick="adjustDelay(60)" class="py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-extrabold text-xs transition">
+            <button onclick="adjustDelay(60)" class="py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-extrabold text-[11px] transition">
               +1m DELAY
             </button>
-            <button onclick="nextCue()" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition">
+            <button onclick="nextCue()" class="py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[11px] transition">
               GO NEXT →
             </button>
           </div>
 
-          <!-- Department Notes -->
-          <div id="op-now-notes" class="grid grid-cols-2 gap-2 text-xs pt-1"></div>
+          <!-- Compact Department Notes -->
+          <div id="op-now-notes" class="grid grid-cols-2 gap-1.5 text-[10px]"></div>
         </div>
 
-        <!-- NEXT Card -->
-        <div class="bg-[#141417] border border-[#2a2a30] rounded-2xl p-3.5">
-          <div class="flex items-center justify-between text-[11px] font-mono text-zinc-400 mb-1">
+        <!-- NEXT Card (Compact) -->
+        <div class="bg-[#141417] border border-[#2a2a30] rounded-xl px-2.5 py-2 shrink-0">
+          <div class="flex items-center justify-between text-[10px] font-mono text-zinc-400">
             <span class="font-bold text-sky-400" data-i18n="label_up_next">UP NEXT</span>
             <span id="op-next-start" class="tabular-nums">Starts 09:18:00</span>
           </div>
-          <div id="op-next-title" class="text-sm font-bold text-white truncate">Opening Keynote</div>
-          <div id="op-next-subtitle" class="text-xs text-zinc-400 whitespace-pre-line leading-relaxed mt-0.5 max-h-24 overflow-y-auto">Elena Vance</div>
+          <div id="op-next-title" class="text-xs font-bold text-white truncate mt-0.5">Opening Keynote</div>
+          <div id="op-next-subtitle" class="text-[11px] text-zinc-400 truncate">Elena Vance</div>
         </div>
       </div>
 
@@ -5430,7 +5430,7 @@
 
       const opMonPanel = document.getElementById('op-live-stage-monitor');
       if (opMonPanel) {
-        opMonPanel.className = `monitor-16-9 bg-[#0b0b0d] border-2 ${monitorBorderClass} rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between shadow-xl relative overflow-hidden transition-colors duration-200 shrink-0`;
+        opMonPanel.className = `monitor-16-9 max-w-[330px] mx-auto bg-[#0b0b0d] border-2 ${monitorBorderClass} rounded-xl p-2 flex flex-col justify-between shadow-xl relative overflow-hidden transition-colors duration-200 shrink-0`;
       }
       const opMonCueBadge = document.getElementById('op-stage-mon-cue-badge');
       if (opMonCueBadge) opMonCueBadge.textContent = activeCue ? `CUE ${activeCue.cueNumber || ''}` : 'NO CUE';
@@ -5446,7 +5446,7 @@
       const opMonCd = document.getElementById('op-stage-mon-countdown');
       if (opMonCd) {
         opMonCd.textContent = formattedCountdown;
-        opMonCd.className = `font-mono text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tighter leading-none select-none ${timerTextColor}`;
+        opMonCd.className = `font-mono text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tighter leading-none select-none ${timerTextColor}`;
       }
       const opMonProg = document.getElementById('op-stage-mon-progress');
       if (opMonProg) {
@@ -5498,9 +5498,9 @@
           { label: 'STAGE', val: activeCue.notes.stage, color: 'text-violet-400' }
         ];
         notesContainer.innerHTML = deptCards.map(d => `
-          <div class="bg-[#101012] border border-[#2a2a30] rounded-lg p-2">
-            <div class="text-[9px] font-mono font-bold ${d.color}">${d.label}</div>
-            <div class="text-[11px] text-zinc-300 mt-0.5 leading-snug">${escapeHtml(d.val || '—')}</div>
+          <div class="bg-[#101012] border border-[#2a2a30] rounded-lg px-2 py-1">
+            <div class="text-[8px] font-mono font-bold ${d.color}">${d.label}</div>
+            <div class="text-[10px] text-zinc-300 leading-tight line-clamp-2">${escapeHtml(d.val || '—')}</div>
           </div>
         `).join('');
       } else {
