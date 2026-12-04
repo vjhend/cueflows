@@ -15,7 +15,7 @@
   <!-- PeerJS for Cross-Laptop Live P2P Sync -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <!-- SheetJS for Native Excel (.xlsx) Export & Import -->
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -3858,6 +3858,56 @@
       }
     }
 
+    function applyExcelMultilineFormatting(ws, sheetData, colWidths, headerRowIdx = 2) {
+      if (!ws || !ws['!ref'] || typeof XLSX === 'undefined') return;
+      const range = XLSX.utils.decode_range(ws['!ref']);
+      const borderThin = {
+        top: { style: 'thin', color: { rgb: 'D4D4D8' } },
+        bottom: { style: 'thin', color: { rgb: 'D4D4D8' } },
+        left: { style: 'thin', color: { rgb: 'D4D4D8' } },
+        right: { style: 'thin', color: { rgb: 'D4D4D8' } }
+      };
+      const rowHeights = [];
+      for (let r = range.s.r; r <= range.e.r; r++) {
+        let maxLines = 1;
+        const rowArr = sheetData[r] || [];
+        for (let c = range.s.c; c <= range.e.c; c++) {
+          const addr = XLSX.utils.encode_cell({ r, c });
+          if (!ws[addr]) ws[addr] = { t: 's', v: '' };
+          const valStr = String(rowArr[c] !== undefined && rowArr[c] !== null ? rowArr[c] : (ws[addr].v || ''));
+          const colW = Math.max(8, (colWidths[c] || 18) - 2);
+          const lines = valStr.split('\n');
+          let wrappedCount = 0;
+          lines.forEach(line => {
+            wrappedCount += Math.max(1, Math.ceil(line.length / colW));
+          });
+          if (wrappedCount > maxLines) maxLines = wrappedCount;
+
+          const isHeader = r === headerRowIdx;
+          const isMeta = r < headerRowIdx;
+          ws[addr].s = {
+            font: {
+              name: 'Calibri',
+              sz: isHeader ? 11 : 10,
+              bold: isHeader || (isMeta && c % 2 === 0),
+              color: { rgb: isHeader ? 'FFFFFF' : '18181B' }
+            },
+            fill: isHeader
+              ? { patternType: 'solid', fgColor: { rgb: '18181B' } }
+              : (isMeta ? { patternType: 'solid', fgColor: { rgb: 'F4F4F5' } } : undefined),
+            alignment: {
+              wrapText: true,
+              vertical: 'top',
+              horizontal: 'left'
+            },
+            border: r >= headerRowIdx ? borderThin : undefined
+          };
+        }
+        rowHeights[r] = { hpt: Math.max(20, maxLines * 15 + 6) };
+      }
+      ws['!rows'] = rowHeights;
+    }
+
     function exportCuesheetExcel() {
       if (typeof XLSX === 'undefined') {
         showToast('Excel library loading, please try again shortly.', 'amber');
@@ -3883,8 +3933,11 @@
       });
 
       const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.aoa_to_sheet(sheetData);
-      ws['!cols'] = colsMeta.map(c => ({ wch: c.width }));
+      const normalizedData = sheetData.map(row => row.map(cell => typeof cell === 'string' ? cell.replace(/\r\n/g, '\n') : cell));
+      const ws = XLSX.utils.aoa_to_sheet(normalizedData);
+      const colWidths = colsMeta.map(c => c.width);
+      ws['!cols'] = colWidths.map(wch => ({ wch }));
+      applyExcelMultilineFormatting(ws, normalizedData, colWidths, 2);
       XLSX.utils.book_append_sheet(wb, ws, 'Cuesheet');
       const safeFilename = `${appState.showTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-cuesheet.xlsx`;
       XLSX.writeFile(wb, safeFilename);
@@ -3956,12 +4009,11 @@
       });
 
       const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.aoa_to_sheet(sheetData);
-      ws['!cols'] = [
-        { wch: 8 }, { wch: 11 }, { wch: 11 }, { wch: 11 }, { wch: 11 }, { wch: 10 },
-        { wch: 34 }, { wch: 28 }, { wch: 30 }, { wch: 30 }, { wch: 30 },
-        { wch: 30 }, { wch: 8 }, { wch: 10 }
-      ];
+      const normalizedData = sheetData.map(row => row.map(cell => typeof cell === 'string' ? cell.replace(/\r\n/g, '\n') : cell));
+      const ws = XLSX.utils.aoa_to_sheet(normalizedData);
+      const colWidths = [8, 11, 11, 11, 11, 10, 34, 28, 30, 30, 30, 30, 8, 10];
+      ws['!cols'] = colWidths.map(wch => ({ wch }));
+      applyExcelMultilineFormatting(ws, normalizedData, colWidths, 2);
 
       XLSX.utils.book_append_sheet(wb, ws, 'Rundown');
       const safeFilename = `${appState.showTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-rundown.xlsx`;
@@ -4947,29 +4999,39 @@
             </td>
 
             <td class="py-2 px-2 align-top">
-              <input type="text" value="${escapeHtml(item.title)}" onchange="updateItemField('${item.id}', 'title', this.value)"
-                class="editable-input font-semibold text-xs text-white w-full px-2 py-1" />
-              <textarea rows="2" placeholder="Presenter / VIP Greetings List..."
+              <textarea rows="1" data-min-height="28" placeholder="Segment Title..."
+                oninput="autoGrowTextarea(this)"
+                onchange="updateItemField('${item.id}', 'title', this.value)"
+                class="editable-input font-semibold text-xs text-white w-full px-2 py-1 resize-y leading-snug min-h-[28px] overflow-hidden">${escapeHtml(item.title || '')}</textarea>
+              <textarea rows="2" data-min-height="44" placeholder="Presenter / VIP Greetings List..."
                 oninput="autoGrowTextarea(this)"
                 onchange="updateItemField('${item.id}', 'subtitle', this.value)"
-                class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 mt-0.5 resize-y leading-relaxed min-h-[44px]">${escapeHtml(item.subtitle || '')}</textarea>
+                class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 mt-0.5 resize-y leading-relaxed min-h-[44px] overflow-hidden">${escapeHtml(item.subtitle || '')}</textarea>
             </td>
 
             <td class="py-2 px-2 align-top">
-              <textarea rows="2" placeholder="Video / LED..." onchange="updateItemField('${item.id}', 'notes.video', this.value)"
-                class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 resize-none leading-snug">${escapeHtml(item.notes?.video || '')}</textarea>
+              <textarea rows="2" data-min-height="44" placeholder="Video / LED..."
+                oninput="autoGrowTextarea(this)"
+                onchange="updateItemField('${item.id}', 'notes.video', this.value)"
+                class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 resize-y leading-snug min-h-[44px] overflow-hidden">${escapeHtml(item.notes?.video || '')}</textarea>
             </td>
             <td class="py-2 px-2 align-top">
-              <textarea rows="2" placeholder="Audio..." onchange="updateItemField('${item.id}', 'notes.audio', this.value)"
-                class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 resize-none leading-snug">${escapeHtml(item.notes?.audio || '')}</textarea>
+              <textarea rows="2" data-min-height="44" placeholder="Audio..."
+                oninput="autoGrowTextarea(this)"
+                onchange="updateItemField('${item.id}', 'notes.audio', this.value)"
+                class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 resize-y leading-snug min-h-[44px] overflow-hidden">${escapeHtml(item.notes?.audio || '')}</textarea>
             </td>
             <td class="py-2 px-2 align-top">
-              <textarea rows="2" placeholder="Lighting..." onchange="updateItemField('${item.id}', 'notes.lighting', this.value)"
-                class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 resize-none leading-snug">${escapeHtml(item.notes?.lighting || '')}</textarea>
+              <textarea rows="2" data-min-height="44" placeholder="Lighting..."
+                oninput="autoGrowTextarea(this)"
+                onchange="updateItemField('${item.id}', 'notes.lighting', this.value)"
+                class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 resize-y leading-snug min-h-[44px] overflow-hidden">${escapeHtml(item.notes?.lighting || '')}</textarea>
             </td>
             <td class="py-2 px-2 align-top">
-              <textarea rows="2" placeholder="Stage..." onchange="updateItemField('${item.id}', 'notes.stage', this.value)"
-                class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 resize-none leading-snug">${escapeHtml(item.notes?.stage || '')}</textarea>
+              <textarea rows="2" data-min-height="44" placeholder="Stage..."
+                oninput="autoGrowTextarea(this)"
+                onchange="updateItemField('${item.id}', 'notes.stage', this.value)"
+                class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 resize-y leading-snug min-h-[44px] overflow-hidden">${escapeHtml(item.notes?.stage || '')}</textarea>
             </td>
 
             <td class="py-2 px-2 align-top">
@@ -5004,6 +5066,9 @@
           </tr>
         `;
       }).join('');
+      requestAnimationFrame(() => {
+        tbody.querySelectorAll('textarea').forEach(autoGrowTextarea);
+      });
     }
 
     function renderOperatorCueList(computed) {
@@ -5092,14 +5157,14 @@
             <td class="py-3 px-3 font-mono text-zinc-200 tabular-nums">${secondsToHMS(item.schedStartSec)}</td>
             <td class="py-3 px-3 font-mono text-zinc-400 tabular-nums">${secondsToHMS(item.schedEndSec)}</td>
             <td class="py-3 px-3 font-mono text-emerald-400 tabular-nums">${formatDurationHHMMSS(item.durationSec)}</td>
-            <td class="py-3 px-3">
-              <div class="font-bold text-white">${escapeHtml(item.title)}</div>
+            <td class="py-3 px-3 align-top">
+              <div class="font-bold text-white whitespace-pre-line">${escapeHtml(item.title)}</div>
               <div class="text-zinc-300 text-[11px] whitespace-pre-line leading-relaxed mt-1">${escapeHtml(item.subtitle || '')}</div>
             </td>
-            <td class="py-3 px-3 text-zinc-300 align-top" style="display:${showCol('video') ? '' : 'none'}">${escapeHtml(item.notes?.video || '—')}</td>
-            <td class="py-3 px-3 text-zinc-300 align-top" style="display:${showCol('audio') ? '' : 'none'}">${escapeHtml(item.notes?.audio || '—')}</td>
-            <td class="py-3 px-3 text-zinc-300 align-top" style="display:${showCol('lighting') ? '' : 'none'}">${escapeHtml(item.notes?.lighting || '—')}</td>
-            <td class="py-3 px-3 text-zinc-300 align-top" style="display:${showCol('stage') ? '' : 'none'}">${escapeHtml(item.notes?.stage || '—')}</td>
+            <td class="py-3 px-3 text-zinc-300 align-top whitespace-pre-line" style="display:${showCol('video') ? '' : 'none'}">${escapeHtml(item.notes?.video || '—')}</td>
+            <td class="py-3 px-3 text-zinc-300 align-top whitespace-pre-line" style="display:${showCol('audio') ? '' : 'none'}">${escapeHtml(item.notes?.audio || '—')}</td>
+            <td class="py-3 px-3 text-zinc-300 align-top whitespace-pre-line" style="display:${showCol('lighting') ? '' : 'none'}">${escapeHtml(item.notes?.lighting || '—')}</td>
+            <td class="py-3 px-3 text-zinc-300 align-top whitespace-pre-line" style="display:${showCol('stage') ? '' : 'none'}">${escapeHtml(item.notes?.stage || '—')}</td>
           </tr>
         `;
       }).join('');
@@ -5939,8 +6004,9 @@
 
     function autoGrowTextarea(el) {
       if (!el) return;
+      const minH = Number(el.dataset.minHeight) || 44;
       el.style.height = 'auto';
-      el.style.height = `${Math.max(44, el.scrollHeight)}px`;
+      el.style.height = `${Math.max(minH, el.scrollHeight)}px`;
     }
 
     window.addEventListener('message', (event) => {
