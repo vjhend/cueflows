@@ -1285,18 +1285,28 @@
 
         <div class="pt-2.5 border-t border-[#2a2a30]">
           <button type="button" onclick="toggleTurnConfigBox()" class="w-full flex items-center justify-between text-[10px] font-mono text-zinc-400 hover:text-zinc-200 transition">
-            <span>4. TURN RELAY SERVER (OPSIONAL UNTUK JARINGAN KETAT / BEDA LOKASI)</span>
+            <span>4. JALUR ANTI-BLOKIR VENUE (TURN / CLOUD HTTPS 443)</span>
             <span id="turn-status-pill" class="px-1.5 py-0.5 rounded bg-[#1e1e22] text-zinc-400">STUN ONLY</span>
           </button>
-          <div id="turn-config-box" class="hidden mt-2 space-y-2 bg-[#101012] border border-[#2a2a30] rounded-xl p-2.5 text-xs">
-            <input id="turn-url-input" type="text" placeholder="turn:global.relay.metered.ca:80" class="w-full bg-[#161618] border border-[#2a2a30] rounded-lg px-2.5 py-1.5 font-mono text-[11px] text-white focus:outline-none focus:border-sky-500" style="user-select: text;" />
-            <div class="grid grid-cols-2 gap-1.5">
-              <input id="turn-user-input" type="text" placeholder="Username" class="bg-[#161618] border border-[#2a2a30] rounded-lg px-2.5 py-1.5 font-mono text-[11px] text-white focus:outline-none focus:border-sky-500" style="user-select: text;" />
-              <input id="turn-pass-input" type="password" placeholder="Credential / Password" class="bg-[#161618] border border-[#2a2a30] rounded-lg px-2.5 py-1.5 font-mono text-[11px] text-white focus:outline-none focus:border-sky-500" style="user-select: text;" />
+          <div id="turn-config-box" class="hidden mt-2 space-y-2.5 bg-[#101012] border border-[#2a2a30] rounded-xl p-2.5 text-xs">
+            <div>
+              <label class="block text-[9px] font-mono text-emerald-400 mb-1">CLOUD RELAY HTTPS (OPSIONAL: FIREBASE RTDB URL — TEMBUS SEMUA WIFI)</label>
+              <input id="fb-relay-input" type="text" placeholder="https://nama-project-default-rtdb.firebaseio.com" class="w-full bg-[#161618] border border-[#2a2a30] rounded-lg px-2.5 py-1.5 font-mono text-[11px] text-white focus:outline-none focus:border-emerald-500" style="user-select: text;" />
             </div>
-            <div class="flex justify-end gap-1.5">
-              <button type="button" onclick="clearTurnConfig()" class="px-2.5 py-1 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-400 text-[10px] font-bold">Reset</button>
-              <button type="button" onclick="saveTurnConfig()" class="px-3 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold">Save & Apply TURN</button>
+            <div class="border-t border-[#2a2a30] pt-2">
+              <label class="block text-[9px] font-mono text-sky-400 mb-1">ATAU TURN RELAY SERVER (WEBRTC PORT 443)</label>
+              <input id="turn-url-input" type="text" placeholder="turns:global.relay.metered.ca:443?transport=tcp" class="w-full bg-[#161618] border border-[#2a2a30] rounded-lg px-2.5 py-1.5 font-mono text-[11px] text-white focus:outline-none focus:border-sky-500 mb-1.5" style="user-select: text;" />
+              <div class="grid grid-cols-2 gap-1.5">
+                <input id="turn-user-input" type="text" placeholder="Username" class="bg-[#161618] border border-[#2a2a30] rounded-lg px-2.5 py-1.5 font-mono text-[11px] text-white focus:outline-none focus:border-sky-500" style="user-select: text;" />
+                <input id="turn-pass-input" type="password" placeholder="Credential / Password" class="bg-[#161618] border border-[#2a2a30] rounded-lg px-2.5 py-1.5 font-mono text-[11px] text-white focus:outline-none focus:border-sky-500" style="user-select: text;" />
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-1.5">
+              <span class="text-[9px] text-zinc-500">Otomatis terbawa di Share Link &amp; QR.</span>
+              <div class="flex gap-1.5">
+                <button type="button" onclick="clearTurnConfig()" class="px-2.5 py-1 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-400 text-[10px] font-bold">Reset</button>
+                <button type="button" onclick="saveTurnConfig()" class="px-3 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold">Save &amp; Apply</button>
+              </div>
             </div>
           </div>
         </div>
@@ -1600,6 +1610,16 @@
     let currentView = urlParams.get('view') || hashParams.get('view') || 'editor';
     let isPopupMode = (urlParams.get('popup') || hashParams.get('popup')) === '1';
     let remoteRoomParam = urlParams.get('room') || hashParams.get('room') || '';
+    if (hashParams.get('fb') || hashParams.get('turn')) {
+      try {
+        localStorage.setItem('cueflow_turn_config_v1', JSON.stringify({
+          fbUrl: hashParams.get('fb') || '',
+          url: hashParams.get('turn') || '',
+          username: hashParams.get('tuser') || '',
+          credential: hashParams.get('tpass') || ''
+        }));
+      } catch (_) {}
+    }
     let cuesheetDeptFilter = 'all';
     let timelinePxPerMin = 4;
 
@@ -2043,13 +2063,72 @@
     const TURN_STORAGE_KEY = 'cueflow_turn_config_v1';
     let lastJoinedRoomCode = '';
     let receiverConnectTimeout = null;
+    let receiverAutoRetryTimer = null;
+    let cloudPushTimer = null;
+    let cloudPollTimer = null;
+    let lastCloudSeq = 0;
 
     function getTurnConfig() {
       try {
         const raw = localStorage.getItem(TURN_STORAGE_KEY);
         if (raw) return JSON.parse(raw);
       } catch (_) {}
-      return { url: '', username: '', credential: '' };
+      return { url: '', username: '', credential: '', fbUrl: '' };
+    }
+
+    function normalizeFirebaseBase(url) {
+      const clean = String(url || '').trim().replace(/\/+$/, '');
+      if (!clean || !clean.startsWith('https://')) return '';
+      return clean;
+    }
+
+    async function pushStateToCloudRelay(rebuildDOM = false) {
+      if (isRemoteReceiver) return;
+      const cfg = getTurnConfig();
+      const fbBase = normalizeFirebaseBase(cfg.fbUrl);
+      if (!fbBase) return;
+      try {
+        const endpoint = `${fbBase}/cueflow/${encodeURIComponent(myRoomCode.toLowerCase())}.json`;
+        await fetch(endpoint, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            seq: Date.now(),
+            hostNow: Date.now(),
+            rebuildDOM: !!rebuildDOM,
+            state: appState
+          })
+        });
+      } catch (_) {}
+    }
+
+    function startCloudRelayPolling(roomCode) {
+      if (cloudPollTimer) clearInterval(cloudPollTimer);
+      const cfg = getTurnConfig();
+      const fbBase = normalizeFirebaseBase(cfg.fbUrl);
+      if (!fbBase) return;
+
+      const pollOnce = async () => {
+        if (!isRemoteReceiver) return;
+        try {
+          const endpoint = `${fbBase}/cueflow/${encodeURIComponent(roomCode.toLowerCase())}.json`;
+          const res = await fetch(endpoint, { cache: 'no-store' });
+          if (!res.ok) return;
+          const payload = await res.json();
+          if (payload && payload.state && payload.seq && payload.seq !== lastCloudSeq) {
+            lastCloudSeq = payload.seq;
+            if (typeof payload.hostNow === 'number') {
+              remoteClockSkewMs = payload.hostNow - Date.now();
+            }
+            appState = payload.state;
+            renderAllStaticViews();
+            updateRealtimeTick();
+            setReceiverStatusUI(`Cloud Live: ${roomCode}`, false);
+          }
+        } catch (_) {}
+      };
+      pollOnce();
+      cloudPollTimer = setInterval(pollOnce, 900);
     }
 
     function getIceServersConfig() {
@@ -2071,16 +2150,28 @@
     function updateTurnUI() {
       const turn = getTurnConfig();
       const hasTurn = !!(turn && turn.url && turn.url.trim());
+      const hasFb = !!(turn && normalizeFirebaseBase(turn.fbUrl));
       const pill = document.getElementById('turn-status-pill');
       if (pill) {
-        pill.textContent = hasTurn ? 'STUN + TURN' : 'STUN ONLY';
-        pill.className = hasTurn
-          ? 'px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold'
-          : 'px-1.5 py-0.5 rounded bg-[#1e1e22] text-zinc-400';
+        if (hasFb && hasTurn) {
+          pill.textContent = 'CLOUD + TURN';
+          pill.className = 'px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold';
+        } else if (hasFb) {
+          pill.textContent = 'CLOUD HTTPS';
+          pill.className = 'px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold';
+        } else if (hasTurn) {
+          pill.textContent = 'STUN + TURN';
+          pill.className = 'px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold';
+        } else {
+          pill.textContent = 'STUN ONLY';
+          pill.className = 'px-1.5 py-0.5 rounded bg-[#1e1e22] text-zinc-400';
+        }
       }
+      const fbEl = document.getElementById('fb-relay-input');
       const uEl = document.getElementById('turn-url-input');
       const usrEl = document.getElementById('turn-user-input');
       const pEl = document.getElementById('turn-pass-input');
+      if (fbEl && !fbEl.value && turn.fbUrl) fbEl.value = turn.fbUrl;
       if (uEl && !uEl.value && turn.url) uEl.value = turn.url;
       if (usrEl && !usrEl.value && turn.username) usrEl.value = turn.username;
       if (pEl && !pEl.value && turn.credential) pEl.value = turn.credential;
@@ -2094,11 +2185,13 @@
     }
 
     function saveTurnConfig() {
+      const fbUrl = normalizeFirebaseBase(document.getElementById('fb-relay-input')?.value || '');
       const url = (document.getElementById('turn-url-input')?.value || '').trim();
       const username = (document.getElementById('turn-user-input')?.value || '').trim();
       const credential = document.getElementById('turn-pass-input')?.value || '';
-      try { localStorage.setItem(TURN_STORAGE_KEY, JSON.stringify({ url, username, credential })); } catch (_) {}
+      try { localStorage.setItem(TURN_STORAGE_KEY, JSON.stringify({ url, username, credential, fbUrl })); } catch (_) {}
       updateTurnUI();
+      selectRemoteOutputView(selectedRemoteOutputView || 'stage');
       if (peerInstance && !peerInstance.destroyed) {
         peerInstance.destroy();
         peerInstance = null;
@@ -2107,13 +2200,14 @@
         connectAsRemoteReceiver(lastJoinedRoomCode, currentView);
       } else {
         initPeerHost();
+        if (fbUrl) pushStateToCloudRelay(true);
       }
-      showToast(url ? 'TURN server disimpan & koneksi diperbarui.' : 'Kembali ke STUN default.', 'emerald');
+      showToast((fbUrl || url) ? 'Pengaturan relay disimpan & diterapkan!' : 'Kembali ke STUN default.', 'emerald');
     }
 
     function clearTurnConfig() {
       try { localStorage.removeItem(TURN_STORAGE_KEY); } catch (_) {}
-      ['turn-url-input', 'turn-user-input', 'turn-pass-input'].forEach(id => {
+      ['fb-relay-input', 'turn-url-input', 'turn-user-input', 'turn-pass-input'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = '';
       });
@@ -2142,6 +2236,8 @@
       isRemoteReceiver = false;
       lastJoinedRoomCode = '';
       if (receiverConnectTimeout) clearTimeout(receiverConnectTimeout);
+      if (receiverAutoRetryTimer) clearTimeout(receiverAutoRetryTimer);
+      if (cloudPollTimer) clearInterval(cloudPollTimer);
       if (remoteSyncInterval) clearInterval(remoteSyncInterval);
       if (peerInstance && !peerInstance.destroyed) {
         peerInstance.destroy();
@@ -2179,12 +2275,25 @@
           config: { iceServers: getIceServersConfig() }
         });
 
+        startCloudRelayPolling(cleanCode);
+        if (receiverAutoRetryTimer) clearTimeout(receiverAutoRetryTimer);
+
+        const scheduleAutoRetry = (label) => {
+          if (!isRemoteReceiver || lastJoinedRoomCode !== cleanCode) return;
+          setReceiverStatusUI(label, true);
+          if (receiverAutoRetryTimer) clearTimeout(receiverAutoRetryTimer);
+          receiverAutoRetryTimer = setTimeout(() => {
+            if (isRemoteReceiver && (!clientConnection || !clientConnection.open)) {
+              connectAsRemoteReceiver(cleanCode, null);
+            }
+          }, 4000);
+        };
+
         receiverConnectTimeout = setTimeout(() => {
           if (!clientConnection || !clientConnection.open) {
-            setReceiverStatusUI(`Timeout: ${cleanCode}`, true);
-            showToast(`Gagal konek ke ${cleanCode}. Cek apakah Host online atau pakai TURN server untuk beda jaringan.`, 'red');
+            scheduleAutoRetry(`Retrying ${cleanCode}...`);
           }
-        }, 12000);
+        }, 10000);
 
         peerInstance.on('error', (err) => {
           if (receiverConnectTimeout) clearTimeout(receiverConnectTimeout);
@@ -2226,7 +2335,7 @@
           }
 
           clientConnection.on('close', () => {
-            setReceiverStatusUI(`Disconnected: ${cleanCode}`, true);
+            scheduleAutoRetry(`Reconnecting ${cleanCode}...`);
           });
 
           clientConnection.on('error', () => {
@@ -2350,7 +2459,13 @@
         u.searchParams.set('view', viewName);
         u.searchParams.set('room', myRoomCode);
         if (viewName !== 'cuesheet') u.searchParams.set('popup', '1');
-        u.hash = `room=${myRoomCode}&view=${viewName}${viewName !== 'cuesheet' ? '&popup=1' : ''}`;
+        const tCfg = getTurnConfig();
+        const hashExtras = [];
+        if (tCfg.fbUrl) hashExtras.push(`fb=${encodeURIComponent(tCfg.fbUrl)}`);
+        if (tCfg.url) hashExtras.push(`turn=${encodeURIComponent(tCfg.url)}`);
+        if (tCfg.username) hashExtras.push(`tuser=${encodeURIComponent(tCfg.username)}`);
+        if (tCfg.credential) hashExtras.push(`tpass=${encodeURIComponent(tCfg.credential)}`);
+        u.hash = `room=${myRoomCode}&view=${viewName}${viewName !== 'cuesheet' ? '&popup=1' : ''}${hashExtras.length ? '&' + hashExtras.join('&') : ''}`;
         finalShareUrl = u.toString();
       } catch (_) {
         finalShareUrl = `${baseTarget}?view=${viewName}&room=${myRoomCode}&popup=1`;
@@ -2385,6 +2500,10 @@
     }
 
     function broadcastToRemotePeers(rebuildDOM = false) {
+      if (normalizeFirebaseBase(getTurnConfig().fbUrl)) {
+        if (cloudPushTimer) clearTimeout(cloudPushTimer);
+        cloudPushTimer = setTimeout(() => pushStateToCloudRelay(rebuildDOM), 80);
+      }
       if (!hostConnections || hostConnections.length === 0) return;
       const payload = { type: 'REMOTE_STATE_SYNC', state: appState, rebuildDOM, hostNow: Date.now() };
       hostConnections.forEach(conn => {
