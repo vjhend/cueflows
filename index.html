@@ -1542,6 +1542,7 @@
     const PRO_USERS_STORAGE_KEY = 'cueflow_admin_pro_users_v1';
     const ADMIN_PIN_CODE = '436372';
     const TRIAL_DURATION_SEC = 300; // 5 minutes
+    const DEFAULT_FIREBASE_DB_URL = 'https://vjhend-8bb37-default-rtdb.firebaseio.com';
 
     let authState = {
       mode: 'trial', // 'trial' | 'pro'
@@ -1583,28 +1584,39 @@
       try { localStorage.setItem(PRO_USERS_STORAGE_KEY, JSON.stringify(users || [])); } catch (e) {}
     }
 
-    async function syncProUsersToFirebase(users) {
-      const fbUrl = (appState?.firebaseDbUrl || '').trim().replace(/\/$/, '');
-      if (!fbUrl || !fbUrl.startsWith('https://')) return false;
+    function getProAuthFirebaseUrl() {
+      let turnFb = '';
       try {
-        await fetch(`${fbUrl}/cueflow_pro_users.json`, {
+        if (typeof getTurnConfig === 'function') turnFb = getTurnConfig().fbUrl || '';
+      } catch (e) {}
+      const raw = (appState?.firebaseDbUrl || turnFb || DEFAULT_FIREBASE_DB_URL || '').trim();
+      return raw.replace(/\/+$/, '');
+    }
+
+    async function syncProUsersToFirebase(users) {
+      const fbUrl = getProAuthFirebaseUrl();
+      if (!fbUrl || !fbUrl.startsWith('https://')) return { ok: false, status: 0 };
+      try {
+        const res = await fetch(`${fbUrl}/cueflow_pro_users.json`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(users || [])
         });
-        return true;
-      } catch (e) { return false; }
+        if (!res.ok) return { ok: false, status: res.status };
+        return { ok: true, status: res.status };
+      } catch (e) { return { ok: false, status: -1 }; }
     }
 
     async function fetchProUsersFromFirebase() {
-      const fbUrl = (appState?.firebaseDbUrl || '').trim().replace(/\/$/, '');
-      if (!fbUrl || !fbUrl.startsWith('https://')) return null;
+      const fbUrl = getProAuthFirebaseUrl();
+      if (!fbUrl || !fbUrl.startsWith('https://')) return { ok: false, status: 0, users: null };
       try {
-        const res = await fetch(`${fbUrl}/cueflow_pro_users.json`);
-        if (!res.ok) return null;
+        const res = await fetch(`${fbUrl}/cueflow_pro_users.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return { ok: false, status: res.status, users: null };
         const data = await res.json();
-        return Array.isArray(data) ? data : (data && typeof data === 'object' ? Object.values(data) : []);
-      } catch (e) { return null; }
+        const users = Array.isArray(data) ? data : (data && typeof data === 'object' ? Object.values(data) : []);
+        return { ok: true, status: res.status, users };
+      } catch (e) { return { ok: false, status: -1, users: null }; }
     }
 
     function isTrialLocked() {
@@ -1707,11 +1719,13 @@
     async function openAdminPanelModal() {
       const modal = document.getElementById('admin-panel-modal');
       const fbInput = document.getElementById('admin-firebase-url');
-      if (fbInput) fbInput.value = appState?.firebaseDbUrl || '';
+      if (fbInput) fbInput.value = getProAuthFirebaseUrl();
       if (modal) modal.classList.remove('hidden');
-      const remoteUsers = await fetchProUsersFromFirebase();
-      if (remoteUsers && remoteUsers.length > 0) {
-        saveLocalProUsers(remoteUsers);
+      const remote = await fetchProUsersFromFirebase();
+      if (remote.ok && Array.isArray(remote.users) && remote.users.length > 0) {
+        saveLocalProUsers(remote.users);
+      } else if (!remote.ok && (remote.status === 401 || remote.status === 403)) {
+        showToast('Firebase Rules menolak akses baca (401/403). Cek Rules di Firebase Console.', 'rose');
       }
       renderAdminUsersList();
     }
@@ -1727,7 +1741,7 @@
       if (!listEl) return;
       const users = getLocalProUsers();
       if (countEl) countEl.textContent = `${users.length} akun`;
-      const fbUrl = (appState?.firebaseDbUrl || '').trim();
+      const fbUrl = getProAuthFirebaseUrl();
       if (syncInfo) {
         syncInfo.textContent = fbUrl.startsWith('https://')
           ? 'Penyimpanan: Lokal + Cloud Firebase RTDB'
@@ -1771,12 +1785,18 @@
       if (existingIdx >= 0) users[existingIdx] = record;
       else users.push(record);
       saveLocalProUsers(users);
-      await syncProUsersToFirebase(users);
+      const syncRes = await syncProUsersToFirebase(users);
       if (uEl) uEl.value = '';
       if (pEl) pEl.value = '';
       if (nEl) nEl.value = '';
       renderAdminUsersList();
-      showToast(`Akun PRO "${username}" berhasil disimpan!`, 'emerald');
+      if (syncRes.ok) {
+        showToast(`Akun PRO "${username}" tersimpan & tersinkron ke Firebase!`, 'emerald');
+      } else if (syncRes.status === 401 || syncRes.status === 403) {
+        showToast(`Tersimpan lokal, tapi Firebase menolak tulis (${syncRes.status}). Cek Rules Firebase!`, 'rose');
+      } else {
+        showToast(`Akun PRO "${username}" tersimpan lokal (gagal sync Firebase).`, 'amber');
+      }
     }
 
     async function adminToggleProUser(idx) {
@@ -1801,9 +1821,15 @@
       appState.firebaseDbUrl = url;
       saveAndBroadcast(false);
       const users = getLocalProUsers();
-      const ok = await syncProUsersToFirebase(users);
+      const syncRes = await syncProUsersToFirebase(users);
       renderAdminUsersList();
-      showToast(ok ? 'Firebase URL disimpan & akun PRO disinkronkan!' : 'Firebase URL disimpan.', ok ? 'emerald' : 'zinc');
+      if (syncRes.ok) {
+        showToast('Firebase URL disimpan & akun PRO disinkronkan!', 'emerald');
+      } else if (syncRes.status === 401 || syncRes.status === 403) {
+        showToast(`Firebase Rules menolak tulis (${syncRes.status}). Pastikan .read & .write: true.`, 'rose');
+      } else {
+        showToast('Firebase URL disimpan (gagal terhubung ke Firebase).', 'amber');
+      }
     }
 
     function adminResetTrial() {
@@ -1833,15 +1859,25 @@
       const username = (document.getElementById('login-username-input')?.value || '').trim();
       const password = (document.getElementById('login-password-input')?.value || '').trim();
       const errEl = document.getElementById('user-login-error');
+      if (errEl) errEl.classList.add('hidden');
       let users = getLocalProUsers();
-      const remoteUsers = await fetchProUsersFromFirebase();
-      if (remoteUsers && remoteUsers.length > 0) {
-        users = remoteUsers;
-        saveLocalProUsers(remoteUsers);
+      const remote = await fetchProUsersFromFirebase();
+      if (remote.ok && Array.isArray(remote.users)) {
+        users = remote.users;
+        saveLocalProUsers(remote.users);
       }
-      const match = users.find(u => u.username === username && u.password === password && u.active !== false);
+      const match = users.find(u => String(u.username || '').trim() === username && String(u.password || '').trim() === password && u.active !== false);
       if (!match) {
-        if (errEl) errEl.classList.remove('hidden');
+        if (errEl) {
+          if (!remote.ok && (remote.status === 401 || remote.status === 403)) {
+            errEl.textContent = 'Gagal membaca database Firebase (Permission Denied). Cek Rules di Firebase Console.';
+          } else if (!remote.ok && users.length === 0) {
+            errEl.textContent = 'Gagal terhubung ke database Firebase. Periksa koneksi internet perangkat.';
+          } else {
+            errEl.textContent = 'Username atau password salah, atau akun tidak aktif.';
+          }
+          errEl.classList.remove('hidden');
+        }
         return;
       }
       authState.mode = 'pro';
