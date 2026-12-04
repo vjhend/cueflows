@@ -1930,7 +1930,33 @@
       document.getElementById('trial-expired-modal')?.classList.add('hidden');
     }
 
+    async function verifyActiveProSession() {
+      if (authState.mode !== 'pro' || !authState.loggedInUser?.username) return;
+      const remote = await fetchProUsersFromFirebase();
+      if (!remote.ok || !Array.isArray(remote.users)) return;
+      saveLocalProUsers(remote.users);
+      const uname = String(authState.loggedInUser.username).trim();
+      const stillValid = remote.users.find(
+        u => String(u.username || '').trim() === uname && u.active !== false
+      );
+      if (!stillValid) {
+        authState.mode = 'trial';
+        authState.loggedInUser = null;
+        saveAuthState();
+        updateAuthHeaderUI();
+        if (isTrialLocked()) {
+          if (appState.playback?.status === 'running' || appState.playback?.status === 'roll') {
+            stopPlayback();
+          }
+          if (!isPopup && !forcedView) openTrialExpiredModal();
+        }
+        showToast('Sesi PRO dicabut: akun dinonaktifkan atau dihapus oleh Admin.', 'rose');
+      }
+    }
+
     loadAuthState();
+    setTimeout(() => { verifyActiveProSession(); }, 1500);
+    setInterval(() => { verifyActiveProSession(); }, 30000);
     const syncChannel = ('BroadcastChannel' in window) ? new BroadcastChannel(CHANNEL_NAME) : null;
 
     const I18N_DICT = {
@@ -2688,9 +2714,19 @@
     function getTurnConfig() {
       try {
         const raw = localStorage.getItem(TURN_STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            return {
+              url: parsed.url || '',
+              username: parsed.username || '',
+              credential: parsed.credential || '',
+              fbUrl: parsed.fbUrl || DEFAULT_FIREBASE_DB_URL
+            };
+          }
+        }
       } catch (_) {}
-      return { url: '', username: '', credential: '', fbUrl: '' };
+      return { url: '', username: '', credential: '', fbUrl: DEFAULT_FIREBASE_DB_URL };
     }
 
     function normalizeFirebaseBase(url) {
@@ -2705,7 +2741,7 @@
       const fbBase = normalizeFirebaseBase(cfg.fbUrl);
       if (!fbBase) return;
       try {
-        const endpoint = `${fbBase}/cueflow/${encodeURIComponent(myRoomCode.toLowerCase())}.json`;
+        const endpoint = `${fbBase}/cueflow_rooms/${encodeURIComponent(myRoomCode.toLowerCase())}.json`;
         await fetch(endpoint, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -2728,8 +2764,8 @@
       const pollOnce = async () => {
         if (!isRemoteReceiver) return;
         try {
-          const endpoint = `${fbBase}/cueflow/${encodeURIComponent(roomCode.toLowerCase())}.json`;
-          const res = await fetch(endpoint, { cache: 'no-store' });
+          const endpoint = `${fbBase}/cueflow_rooms/${encodeURIComponent(roomCode.toLowerCase())}.json?t=${Date.now()}`;
+          const res = await fetch(endpoint);
           if (!res.ok) return;
           const payload = await res.json();
           if (payload && payload.state && payload.seq && payload.seq !== lastCloudSeq) {
