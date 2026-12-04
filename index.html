@@ -1589,8 +1589,19 @@
       try {
         if (typeof getTurnConfig === 'function') turnFb = getTurnConfig().fbUrl || '';
       } catch (e) {}
-      const raw = (appState?.firebaseDbUrl || turnFb || DEFAULT_FIREBASE_DB_URL || '').trim();
-      return raw.replace(/\/+$/, '');
+      const candidates = [appState?.firebaseDbUrl, turnFb, DEFAULT_FIREBASE_DB_URL];
+      for (const item of candidates) {
+        const cleaned = String(item || '').trim().replace(/[\u200B-\u200D\uFEFF]/g, '');
+        if (!cleaned) continue;
+        try {
+          const normalized = cleaned.startsWith('http://') || cleaned.startsWith('https://') ? cleaned : `https://${cleaned}`;
+          const u = new URL(normalized);
+          if (u.protocol === 'https:' && u.hostname && u.hostname.includes('.')) {
+            return `${u.protocol}//${u.host}`;
+          }
+        } catch (e) {}
+      }
+      return DEFAULT_FIREBASE_DB_URL;
     }
 
     async function syncProUsersToFirebase(users) {
@@ -1616,7 +1627,7 @@
         const data = await res.json();
         const users = Array.isArray(data) ? data : (data && typeof data === 'object' ? Object.values(data) : []);
         return { ok: true, status: res.status, users, err: '' };
-      } catch (e) { return { ok: false, status: -1, users: null, err: e?.message || 'Network/CORS error' }; }
+      } catch (e) { return { ok: false, status: -1, users: null, err: `${e?.message || 'Network/CORS error'} [${fbUrl}]` }; }
     }
 
     function isTrialLocked() {
