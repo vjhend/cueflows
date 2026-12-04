@@ -3729,34 +3729,86 @@
                 showToast('Invalid rundown JSON structure.', 'red');
               }
             } else if (file.name.endsWith('.csv')) {
+              const parseCsvRow = (line) => {
+                const out = [];
+                let cur = '';
+                let inQ = false;
+                for (let j = 0; j < line.length; j++) {
+                  const ch = line[j];
+                  if (ch === '"') {
+                    if (inQ && line[j + 1] === '"') { cur += '"'; j++; }
+                    else { inQ = !inQ; }
+                  } else if (ch === ',' && !inQ) {
+                    out.push(cur.trim());
+                    cur = '';
+                  } else {
+                    cur += ch;
+                  }
+                }
+                out.push(cur.trim());
+                return out;
+              };
+
               const lines = text.split(/\r?\n/).filter(l => l.trim());
-              const newItems = [];
-              for (let i = 1; i < lines.length; i++) {
-                const cols = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || lines[i].split(',');
-                const clean = cols.map(c => c.replace(/^"|"$/g, '').replace(/""/g, '"').trim());
-                if (!clean[5]) continue;
-                newItems.push({
-                  id: `cue-imp-${Date.now()}-${i}`,
-                  type: 'cue',
-                  cueNumber: clean[0] || String(i),
-                  title: clean[5],
-                  subtitle: clean[6] || '',
-                  durationSec: parseDurationInput(clean[3] || '00:05:00'),
-                  color: 'emerald',
-                  notes: {
-                    audio: clean[7] || '',
-                    lighting: clean[8] || '',
-                    video: clean[9] || '',
-                    stage: clean[10] || ''
-                  },
-                  isPublic: true,
-                  skip: false
-                });
-              }
-              if (newItems.length > 0) {
-                appState.items = newItems;
-                saveAndBroadcast(true);
-                showToast(`Imported ${newItems.length} cues from CSV.`, 'emerald');
+              if (lines.length > 1) {
+                const hdr = parseCsvRow(lines[0]).map(h => h.toLowerCase());
+                const findCsvCol = (kws, fb) => {
+                  const idx = hdr.findIndex(h => kws.some(k => h === k || h.includes(k)));
+                  return idx !== -1 ? idx : fb;
+                };
+                const cCue = findCsvCol(['cue #', 'cue'], 0);
+                const cType = findCsvCol(['type'], 1);
+                const cDur = findCsvCol(['dur', 'duration'], 4);
+                const cTag = findCsvCol(['tag', 'color'], 5);
+                const cTitle = findCsvCol(['segment title', 'title', 'segment'], 6);
+                const cSub = findCsvCol(['presenter', 'subtitle'], 7);
+                const cVid = findCsvCol(['video', 'led'], 8);
+                const cAud = findCsvCol(['audio'], 9);
+                const cLgt = findCsvCol(['lighting', 'light'], 10);
+                const cStg = findCsvCol(['stage'], 11);
+                const cPub = findCsvCol(['public'], 12);
+                const cStat = findCsvCol(['status'], 13);
+
+                const validTags = new Set(TAG_COLORS.map(c => c.id));
+                const newItems = [];
+                for (let i = 1; i < lines.length; i++) {
+                  const clean = parseCsvRow(lines[i]);
+                  const typeCol = String(clean[cType] || 'CUE').trim().toUpperCase();
+                  const titleCol = String(clean[cTitle] || '').trim();
+                  if (!titleCol) continue;
+
+                  if (typeCol === 'GROUP') {
+                    newItems.push({ id: `grp-imp-${Date.now()}-${i}`, type: 'group', title: titleCol });
+                  } else if (typeCol === 'MILESTONE') {
+                    newItems.push({ id: `ms-imp-${Date.now()}-${i}`, type: 'milestone', title: titleCol });
+                  } else {
+                    const rawTag = String(clean[cTag] || 'emerald').trim().toLowerCase();
+                    newItems.push({
+                      id: `cue-imp-${Date.now()}-${i}`,
+                      type: 'cue',
+                      cueNumber: clean[cCue] || String(newItems.filter(x => x.type === 'cue').length + 1),
+                      title: titleCol,
+                      subtitle: clean[cSub] || '',
+                      durationSec: parseDurationInput(clean[cDur] || '00:05:00'),
+                      color: validTags.has(rawTag) ? rawTag : 'emerald',
+                      notes: {
+                        video: clean[cVid] || '',
+                        audio: clean[cAud] || '',
+                        lighting: clean[cLgt] || '',
+                        stage: clean[cStg] || ''
+                      },
+                      isPublic: String(clean[cPub] || 'YES').toUpperCase() !== 'NO',
+                      skip: String(clean[cStat] || 'ACTIVE').toUpperCase() === 'SKIPPED'
+                    });
+                  }
+                }
+                if (newItems.length > 0) {
+                  appState.items = newItems;
+                  saveAndBroadcast(true);
+                  showToast(`Imported ${newItems.length} rows from CSV.`, 'emerald');
+                } else {
+                  showToast('No valid cues found in CSV.', 'amber');
+                }
               }
             }
           }
@@ -5305,6 +5357,23 @@
     } else {
       initPeerHost();
     }
+
+    document.addEventListener('click', (e) => {
+      const popovers = [
+        { panel: 'time-travel-panel', btn: 'btn-time-travel' },
+        { panel: 'chime-panel', btn: 'btn-chime-toggle' },
+        { panel: 'cs-cols-popover', btn: 'btn-cs-cols-picker' }
+      ];
+      popovers.forEach(({ panel, btn }) => {
+        const pEl = document.getElementById(panel);
+        const bEl = document.getElementById(btn);
+        if (pEl && !pEl.classList.contains('hidden')) {
+          if (!pEl.contains(e.target) && (!bEl || !bEl.contains(e.target))) {
+            pEl.classList.add('hidden');
+          }
+        }
+      });
+    });
 
     window.addEventListener('resize', () => {
       updateRealtimeTick();
