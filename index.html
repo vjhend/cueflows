@@ -208,7 +208,7 @@
   <!-- ===================================================================== -->
   <header id="top-header" class="bg-[#141417] border-b border-[#2a2a30] px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 z-40">
     <!-- Brand & Show Title -->
-    <div class="flex items-center gap-2.5">
+    <div class="flex flex-wrap items-center gap-2">
       <div class="flex items-center gap-2 bg-[#1e1e22] border border-[#2a2a30] px-2.5 py-1.5 rounded-lg">
         <span id="master-status-dot" class="w-2.5 h-2.5 rounded-full bg-zinc-500"></span>
         <span class="font-moderniz text-xs font-extrabold tracking-wider text-white">CUEFLOW</span>
@@ -237,6 +237,15 @@
           <option value="Montserrat">Montserrat</option>
           <option value="Moderniz">Moderniz</option>
         </select>
+      </div>
+
+      <!-- Global Delay Offset Controls & Re-Anchor to Start Time -->
+      <div class="flex items-center gap-1 bg-[#101012] border border-[#2a2a30] px-2 py-1 rounded-lg">
+        <span class="text-[10px] font-mono text-zinc-500">DELAY</span>
+        <button onclick="adjustDelay(-60)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">-1m</button>
+        <button onclick="adjustDelay(60)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">+1m</button>
+        <button onclick="adjustDelay(300)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">+5m</button>
+        <button onclick="resetToStartTimeAnchor()" title="Reset Delay Offset & Recalculate Rundown from Start Time" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-emerald-500/20 text-emerald-300 font-mono text-[11px] font-bold">0 / ANCHOR</button>
       </div>
     </div>
 
@@ -269,14 +278,6 @@
         <button onclick="adjustActiveCueTime(60)" title="Add 1 Minute (+)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-emerald-500/20 text-emerald-300 font-mono text-[11px] font-bold transition">+1m</button>
       </div>
 
-      <!-- Global Delay Offset Controls & Re-Anchor to Start Time -->
-      <div class="hidden xl:flex items-center gap-1 bg-[#101012] border border-[#2a2a30] px-2 py-1 rounded-lg">
-        <span class="text-[10px] font-mono text-zinc-500">DELAY</span>
-        <button onclick="adjustDelay(-60)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">-1m</button>
-        <button onclick="adjustDelay(60)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">+1m</button>
-        <button onclick="adjustDelay(300)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">+5m</button>
-        <button onclick="resetToStartTimeAnchor()" title="Reset Delay Offset & Recalculate Rundown from Start Time" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-emerald-500/20 text-emerald-300 font-mono text-[11px] font-bold">0 / ANCHOR</button>
-      </div>
 
       <!-- Active Timer Speed Boost (+10% to +100% per second) -->
       <div class="relative flex items-center">
