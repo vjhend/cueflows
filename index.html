@@ -3083,6 +3083,57 @@
       saveAndBroadcast(true);
     }
 
+    let dragSrcIndex = null;
+
+    function enableRowDrag(handleEl) {
+      const tr = handleEl.closest('tr');
+      if (tr) tr.setAttribute('draggable', 'true');
+    }
+
+    function onRowDragStart(ev, index) {
+      dragSrcIndex = index;
+      ev.dataTransfer.effectAllowed = 'move';
+      ev.dataTransfer.setData('text/plain', String(index));
+      ev.currentTarget.classList.add('opacity-40');
+    }
+
+    function onRowDragOver(ev, index) {
+      if (dragSrcIndex === null || dragSrcIndex === index) return;
+      ev.preventDefault();
+      ev.dataTransfer.dropEffect = 'move';
+      const tr = ev.currentTarget;
+      tr.classList.remove('border-t-2', 'border-t-emerald-400', 'border-b-2', 'border-b-emerald-400');
+      if (dragSrcIndex < index) {
+        tr.classList.add('border-b-2', 'border-b-emerald-400');
+      } else {
+        tr.classList.add('border-t-2', 'border-t-emerald-400');
+      }
+    }
+
+    function onRowDragLeave(ev) {
+      ev.currentTarget.classList.remove('border-t-2', 'border-t-emerald-400', 'border-b-2', 'border-b-emerald-400');
+    }
+
+    function onRowDrop(ev, targetIndex) {
+      ev.preventDefault();
+      ev.currentTarget.classList.remove('border-t-2', 'border-t-emerald-400', 'border-b-2', 'border-b-emerald-400');
+      if (dragSrcIndex === null || dragSrcIndex === targetIndex) return;
+      const [moved] = appState.items.splice(dragSrcIndex, 1);
+      appState.items.splice(targetIndex, 0, moved);
+      dragSrcIndex = null;
+      saveAndBroadcast(true);
+      showToast('Posisi rundown dipindahkan.', 'emerald');
+    }
+
+    function onRowDragEnd(ev) {
+      dragSrcIndex = null;
+      ev.currentTarget.classList.remove('opacity-40');
+      ev.currentTarget.removeAttribute('draggable');
+      document.querySelectorAll('#editor-table-body tr').forEach(r => {
+        r.classList.remove('border-t-2', 'border-t-emerald-400', 'border-b-2', 'border-b-emerald-400');
+      });
+    }
+
     function cloneItem(index) {
       const original = appState.items[index];
       if (!original) return;
@@ -4655,9 +4706,10 @@
 
         if (item.type === 'group') {
           return `
-            <tr class="bg-[#1b1b1f] border-y border-[#2a2a30]">
-              <td class="py-2 pl-3 pr-1">
+            <tr ondragstart="onRowDragStart(event, ${index})" ondragover="onRowDragOver(event, ${index})" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event, ${index})" ondragend="onRowDragEnd(event)" class="bg-[#1b1b1f] border-y border-[#2a2a30]">
+              <td class="py-2 pl-2 pr-1">
                 <div class="flex items-center gap-0.5">
+                  <span onmousedown="enableRowDrag(this)" title="Tarik untuk pindah posisi" class="p-1 cursor-grab active:cursor-grabbing text-zinc-500 hover:text-emerald-400"><i data-lucide="grip-vertical" class="w-3.5 h-3.5"></i></span>
                   <button onclick="moveItem(${index}, -1)" class="p-1 hover:bg-[#27272c] rounded text-zinc-400 hover:text-white"><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i></button>
                   <button onclick="moveItem(${index}, 1)" class="p-1 hover:bg-[#27272c] rounded text-zinc-400 hover:text-white"><i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></button>
                 </div>
@@ -4680,9 +4732,10 @@
 
         if (item.type === 'milestone') {
           return `
-            <tr class="bg-sky-950/20 border-y border-sky-900/40">
-              <td class="py-1.5 pl-3 pr-1">
+            <tr ondragstart="onRowDragStart(event, ${index})" ondragover="onRowDragOver(event, ${index})" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event, ${index})" ondragend="onRowDragEnd(event)" class="bg-sky-950/20 border-y border-sky-900/40">
+              <td class="py-1.5 pl-2 pr-1">
                 <div class="flex items-center gap-0.5">
+                  <span onmousedown="enableRowDrag(this)" title="Tarik untuk pindah posisi" class="p-1 cursor-grab active:cursor-grabbing text-zinc-500 hover:text-emerald-400"><i data-lucide="grip-vertical" class="w-3.5 h-3.5"></i></span>
                   <button onclick="moveItem(${index}, -1)" class="p-1 hover:bg-[#27272c] rounded text-zinc-400 hover:text-white"><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i></button>
                   <button onclick="moveItem(${index}, 1)" class="p-1 hover:bg-[#27272c] rounded text-zinc-400 hover:text-white"><i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></button>
                 </div>
@@ -4714,9 +4767,10 @@
               : (item.skip ? 'opacity-45 bg-[#101012]' : 'hover:bg-[#161618]')));
 
         return `
-          <tr class="${rowBg} transition-colors group">
-            <td class="py-2 pl-3 pr-1 align-top">
+          <tr ondragstart="onRowDragStart(event, ${index})" ondragover="onRowDragOver(event, ${index})" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event, ${index})" ondragend="onRowDragEnd(event)" class="${rowBg} transition-colors group">
+            <td class="py-2 pl-2 pr-1 align-top">
               <div class="flex items-center gap-0.5 mt-1">
+                <span onmousedown="enableRowDrag(this)" title="Tarik untuk pindah posisi" class="p-1 cursor-grab active:cursor-grabbing text-zinc-500 hover:text-emerald-400"><i data-lucide="grip-vertical" class="w-3.5 h-3.5"></i></span>
                 <button onclick="moveItem(${index}, -1)" class="p-1 hover:bg-[#27272c] rounded text-zinc-500 hover:text-white"><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i></button>
                 <button onclick="moveItem(${index}, 1)" class="p-1 hover:bg-[#27272c] rounded text-zinc-500 hover:text-white"><i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></button>
               </div>
