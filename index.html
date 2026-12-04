@@ -1315,6 +1315,52 @@
   </div>
 
   <!-- ===================================================================== -->
+  <!-- IMPORT COLUMN MAPPER MODAL (FLEXIBLE EXCEL / CSV)                     -->
+  <!-- ===================================================================== -->
+  <div id="import-mapper-modal" class="fixed inset-0 z-[9997] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-[#161618] border border-[#2a2a30] rounded-2xl max-w-3xl w-full flex flex-col shadow-2xl overflow-hidden max-h-[90vh]">
+      <div class="px-4 py-3 bg-[#1b1b1f] border-b border-[#2a2a30] flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="table-properties" class="w-4 h-4 text-emerald-400"></i>
+          <h3 class="text-sm font-extrabold text-white">Import Rundown — Mapping Kolom</h3>
+        </div>
+        <button type="button" onclick="closeImportMapperModal()" class="p-1 rounded-lg hover:bg-[#27272c] text-zinc-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-4 flex-1 overflow-y-auto space-y-3.5 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-[#101012] border border-[#2a2a30] rounded-xl p-2.5">
+          <div class="text-zinc-300">
+            File: <strong id="imp-filename-label" class="text-emerald-400">rundown.xlsx</strong>
+            <span id="imp-rowcount-label" class="text-zinc-500 ml-2">(0 baris)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-[10px] font-mono text-zinc-400">BARIS HEADER:</label>
+            <select id="imp-header-row-select" onchange="onImportHeaderRowChanged(Number(this.value))"
+              class="bg-[#161618] border border-[#2a2a30] rounded px-2 py-1 font-mono text-xs text-white focus:outline-none"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5" id="imp-mapping-fields"></div>
+
+        <div class="bg-[#101012] border border-[#2a2a30] rounded-xl p-2.5">
+          <div class="text-[10px] font-mono text-zinc-400 uppercase mb-1.5">PRATINJAU 3 BARIS DATA PERTAMA:</div>
+          <div id="imp-preview-table" class="overflow-x-auto text-[11px]"></div>
+        </div>
+      </div>
+
+      <div class="px-4 py-3 bg-[#1b1b1f] border-t border-[#2a2a30] flex items-center justify-between gap-2">
+        <span class="text-[11px] text-zinc-400">Jika Dur kosong tapi Start &amp; End terisi, durasi dihitung otomatis.</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="closeImportMapperModal()" class="px-3.5 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-300 text-xs font-semibold">Batal</button>
+          <button type="button" onclick="confirmMappedImport()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Import ke Editor</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
   <!-- CORE JAVASCRIPT ENGINE                                                -->
   <!-- ===================================================================== -->
   <script>
@@ -3932,6 +3978,208 @@
       document.getElementById('import-file-input').click();
     }
 
+    let pendingImportData = null;
+
+    const IMPORT_FIELD_DEFS = [
+      { key: 'title', label: 'Segment Title *', kws: ['segment title', 'title', 'segment', 'activity', 'acara', 'kegiatan'] },
+      { key: 'subtitle', label: 'Presenter / Subtitle', kws: ['presenter', 'subtitle', 'pic', 'speaker', 'owner', 'pengisi', 'detail'] },
+      { key: 'dur', label: 'Duration (Dur)', kws: ['dur', 'duration', 'durasi'] },
+      { key: 'start', label: 'Start Time (Opsional)', kws: ['start', 'mulai', 'jam'] },
+      { key: 'end', label: 'End Time (Opsional)', kws: ['end', 'selesai'] },
+      { key: 'cue', label: 'Cue #', kws: ['cue #', 'cue', 'no'] },
+      { key: 'type', label: 'Type (CUE/GROUP)', kws: ['type', 'tipe'] },
+      { key: 'tag', label: 'Tag / Color', kws: ['tag', 'color', 'warna'] },
+      { key: 'video', label: 'Video / LED', kws: ['video', 'led', 'visual', 'multimedia'] },
+      { key: 'audio', label: 'Audio', kws: ['audio', 'sound'] },
+      { key: 'lighting', label: 'Lighting', kws: ['lighting', 'light', 'lampu'] },
+      { key: 'stage', label: 'Stage', kws: ['stage', 'crew', 'panggung', 'backup'] }
+    ];
+
+    function openImportMapperModal(rows, filename) {
+      const nonEmptyRows = rows.filter(r => Array.isArray(r) && r.some(c => String(c || '').trim() !== ''));
+      if (nonEmptyRows.length === 0) {
+        showToast('File kosong atau tidak ada data.', 'amber');
+        return;
+      }
+
+      let defaultHeaderIdx = nonEmptyRows.findIndex(r => r.some(c => {
+        const lc = String(c || '').trim().toLowerCase();
+        return lc.includes('segment') || lc === 'title' || lc === 'activity' || lc === 'acara' || lc === 'dur' || lc === 'duration' || lc === 'durasi';
+      }));
+      if (defaultHeaderIdx === -1) defaultHeaderIdx = 0;
+
+      pendingImportData = { rows: nonEmptyRows, headerIdx: defaultHeaderIdx, filename };
+
+      document.getElementById('imp-filename-label').textContent = filename;
+      document.getElementById('imp-rowcount-label').textContent = `(${nonEmptyRows.length} baris)`;
+
+      const hdrSelect = document.getElementById('imp-header-row-select');
+      const maxCheck = Math.min(12, nonEmptyRows.length);
+      hdrSelect.innerHTML = Array.from({ length: maxCheck }, (_, idx) => {
+        const sample = nonEmptyRows[idx].filter(Boolean).slice(0, 3).join(' | ').slice(0, 32);
+        return `<option value="${idx}" ${idx === defaultHeaderIdx ? 'selected' : ''}>Baris ${idx + 1}: ${escapeHtml(sample)}</option>`;
+      }).join('');
+
+      renderImportMapperFields();
+      const modal = document.getElementById('import-mapper-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeImportMapperModal() {
+      const modal = document.getElementById('import-mapper-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pendingImportData = null;
+    }
+
+    function onImportHeaderRowChanged(idx) {
+      if (!pendingImportData) return;
+      pendingImportData.headerIdx = idx;
+      renderImportMapperFields();
+    }
+
+    function renderImportMapperFields() {
+      if (!pendingImportData) return;
+      const { rows, headerIdx } = pendingImportData;
+      const hdrRow = rows[headerIdx] || [];
+      const maxCols = Math.max(hdrRow.length, ...rows.slice(headerIdx, headerIdx + 4).map(r => r.length));
+
+      const colOptions = Array.from({ length: maxCols }, (_, i) => {
+        const lbl = String(hdrRow[i] || '').trim() || `Kolom ${i + 1}`;
+        return { idx: i, label: `${lbl} (Kol ${i + 1})` };
+      });
+
+      const autoGuessCol = (kws) => {
+        const lowerHdr = hdrRow.map(h => String(h || '').trim().toLowerCase());
+        const exact = lowerHdr.findIndex(h => kws.some(k => h === k));
+        if (exact !== -1) return exact;
+        return lowerHdr.findIndex(h => kws.some(k => h.includes(k)));
+      };
+
+      const container = document.getElementById('imp-mapping-fields');
+      container.innerHTML = IMPORT_FIELD_DEFS.map(f => {
+        const guessed = autoGuessCol(f.kws);
+        const optsHtml = `<option value="-1">— Tidak Dipakai —</option>` + colOptions.map(o =>
+          `<option value="${o.idx}" ${o.idx === guessed ? 'selected' : ''}>${escapeHtml(o.label)}</option>`
+        ).join('');
+        return `
+          <div class="bg-[#101012] border border-[#2a2a30] rounded-lg p-2">
+            <label class="block text-[10px] font-mono text-zinc-400 mb-1">${escapeHtml(f.label)}</label>
+            <select id="imp-map-${f.key}" class="w-full bg-[#161618] border border-[#2a2a30] rounded px-2 py-1 text-xs text-white focus:outline-none">
+              ${optsHtml}
+            </select>
+          </div>
+        `;
+      }).join('');
+
+      const previewRows = rows.slice(headerIdx + 1, headerIdx + 4);
+      const previewEl = document.getElementById('imp-preview-table');
+      if (previewRows.length === 0) {
+        previewEl.innerHTML = '<div class="text-zinc-500">Tidak ada baris data setelah baris header ini.</div>';
+      } else {
+        const ths = colOptions.map(o => `<th class="px-2 py-1 border border-[#2a2a30] bg-[#161618] text-zinc-400 font-mono whitespace-nowrap">${escapeHtml(o.label)}</th>`).join('');
+        const trs = previewRows.map(r => `<tr>${colOptions.map(o => `<td class="px-2 py-1 border border-[#2a2a30] text-zinc-300 max-w-[160px] truncate">${escapeHtml(String(r[o.idx] || ''))}</td>`).join('')}</tr>`).join('');
+        previewEl.innerHTML = `<table class="w-full border-collapse"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`;
+      }
+    }
+
+    function confirmMappedImport() {
+      if (!pendingImportData) return;
+      const { rows, headerIdx } = pendingImportData;
+      const getMap = (key) => Number(document.getElementById(`imp-map-${key}`)?.value ?? -1);
+
+      const mTitle = getMap('title');
+      if (mTitle === -1) {
+        showToast('Pilih kolom untuk Segment Title terlebih dahulu.', 'amber');
+        return;
+      }
+      const mSub = getMap('subtitle');
+      const mDur = getMap('dur');
+      const mStart = getMap('start');
+      const mEnd = getMap('end');
+      const mCue = getMap('cue');
+      const mType = getMap('type');
+      const mTag = getMap('tag');
+      const mVid = getMap('video');
+      const mAud = getMap('audio');
+      const mLgt = getMap('lighting');
+      const mStg = getMap('stage');
+
+      for (let m = 0; m < headerIdx; m++) {
+        const mr = rows[m] || [];
+        mr.forEach((cell, cIdx) => {
+          const label = String(cell || '').trim().toUpperCase();
+          if (label === 'SHOW TITLE' && mr[cIdx + 1]) appState.showTitle = String(mr[cIdx + 1]).trim();
+          if (label === 'START TIME' && mr[cIdx + 1]) appState.showStartTime = normalizeStartTimeInput(String(mr[cIdx + 1]));
+        });
+      }
+
+      const validColors = new Set(TAG_COLORS.map(c => c.id));
+      const importedItems = [];
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r || r.length === 0) continue;
+        const typeCol = mType !== -1 ? String(r[mType] || 'CUE').trim().toUpperCase() : 'CUE';
+        const titleCol = String(r[mTitle] || '').trim();
+        if (!titleCol) continue;
+
+        if (typeCol === 'GROUP') {
+          importedItems.push({ id: `grp-imp-${Date.now()}-${i}`, type: 'group', title: titleCol });
+        } else if (typeCol === 'MILESTONE' || typeCol === 'FLAG') {
+          importedItems.push({ id: `ms-imp-${Date.now()}-${i}`, type: 'milestone', title: titleCol });
+        } else {
+          let parsedDur = 0;
+          const rawDur = mDur !== -1 ? String(r[mDur] || '').trim() : '';
+          if (rawDur) {
+            parsedDur = parseDurationInput(rawDur);
+          } else if (mStart !== -1 && mEnd !== -1 && String(r[mStart] || '').trim() && String(r[mEnd] || '').trim()) {
+            const st = timeStrToSeconds(normalizeStartTimeInput(String(r[mStart])));
+            const en = timeStrToSeconds(normalizeStartTimeInput(String(r[mEnd])));
+            parsedDur = en >= st ? (en - st) : (en + 86400 - st);
+          }
+          if (!parsedDur || parsedDur <= 0) parsedDur = 300;
+
+          const rawTag = mTag !== -1 ? String(r[mTag] || 'emerald').trim().toLowerCase() : 'emerald';
+          importedItems.push({
+            id: `cue-imp-${Date.now()}-${i}`,
+            type: 'cue',
+            cueNumber: (mCue !== -1 ? String(r[mCue] || '').trim() : '') || String(importedItems.filter(x => x.type === 'cue').length + 1),
+            title: titleCol,
+            subtitle: mSub !== -1 ? String(r[mSub] || '') : '',
+            durationSec: parsedDur,
+            color: validColors.has(rawTag) ? rawTag : 'emerald',
+            notes: {
+              video: mVid !== -1 ? String(r[mVid] || '') : '',
+              audio: mAud !== -1 ? String(r[mAud] || '') : '',
+              lighting: mLgt !== -1 ? String(r[mLgt] || '') : '',
+              stage: mStg !== -1 ? String(r[mStg] || '') : ''
+            },
+            isPublic: true,
+            skip: false
+          });
+        }
+      }
+
+      if (importedItems.length > 0) {
+        appState.items = importedItems;
+        const firstCue = importedItems.find(x => x.type === 'cue' && !x.skip);
+        if (firstCue) {
+          appState.playback.activeCueId = firstCue.id;
+          appState.playback.previewCueId = firstCue.id;
+          appState.playback.status = 'stopped';
+          appState.playback.cueStartTimestamp = null;
+          appState.playback.pausedElapsedSec = 0;
+        }
+        closeImportMapperModal();
+        saveAndBroadcast(true);
+        showToast(`Berhasil mengimpor ${importedItems.length} baris ke Editor!`, 'emerald');
+      } else {
+        showToast('Tidak ada baris valid yang ditemukan.', 'amber');
+      }
+    }
+
     document.getElementById('import-file-input').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -3949,93 +4197,7 @@
             const workbook = XLSX.read(data, { type: 'array' });
             const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
             const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, raw: false, defval: '' });
-
-            let headerIdx = rows.findIndex(r => Array.isArray(r) && r.some(c => {
-              const lc = String(c || '').trim().toLowerCase();
-              return lc.includes('segment') || lc === 'title' || lc === 'activity' || lc === 'dur' || lc === 'duration' || lc === 'durasi' || lc === 'type';
-            }));
-            if (headerIdx === -1) headerIdx = 0;
-
-            const hdrRow = (rows[headerIdx] || []).map(h => String(h || '').trim().toLowerCase());
-            const findCol = (keywords, fallbackIdx) => {
-              const idx = hdrRow.findIndex(h => keywords.some(k => h === k || h.includes(k)));
-              return idx !== -1 ? idx : fallbackIdx;
-            };
-
-            const colCue = findCol(['cue #', 'cue', 'no'], 0);
-            const colType = findCol(['type', 'tipe'], -1);
-            const colDur = findCol(['dur', 'duration', 'durasi'], 4);
-            const colTag = findCol(['tag', 'color', 'warna'], -1);
-            const colTitle = findCol(['segment title', 'title', 'segment', 'activity', 'acara'], 6);
-            const colSub = findCol(['presenter', 'subtitle', 'pic', 'speaker'], 7);
-            const colVideo = findCol(['video', 'led', 'visual'], 8);
-            const colAudio = findCol(['audio', 'sound'], 9);
-            const colLight = findCol(['lighting', 'light'], 10);
-            const colStage = findCol(['stage', 'crew'], 11);
-            const colPub = findCol(['public'], -1);
-            const colStatus = findCol(['status'], -1);
-
-            for (let m = 0; m < headerIdx; m++) {
-              const mr = rows[m] || [];
-              mr.forEach((cell, cIdx) => {
-                const label = String(cell || '').trim().toUpperCase();
-                if (label === 'SHOW TITLE' && mr[cIdx + 1]) appState.showTitle = String(mr[cIdx + 1]).trim();
-                if (label === 'START TIME' && mr[cIdx + 1]) appState.showStartTime = normalizeStartTimeInput(String(mr[cIdx + 1]));
-              });
-            }
-
-            const validColors = new Set(TAG_COLORS.map(c => c.id));
-            const importedItems = [];
-            for (let i = headerIdx + 1; i < rows.length; i++) {
-              const r = rows[i];
-              if (!r || r.length === 0) continue;
-              const typeCol = colType !== -1 ? String(r[colType] || 'CUE').trim().toUpperCase() : 'CUE';
-              const titleCol = String(r[colTitle] || '').trim();
-              if (!titleCol) continue;
-
-              if (typeCol === 'GROUP') {
-                importedItems.push({ id: `grp-imp-${Date.now()}-${i}`, type: 'group', title: titleCol });
-              } else if (typeCol === 'MILESTONE' || typeCol === 'FLAG') {
-                importedItems.push({ id: `ms-imp-${Date.now()}-${i}`, type: 'milestone', title: titleCol });
-              } else {
-                const rawTag = colTag !== -1 ? String(r[colTag] || 'emerald').trim().toLowerCase() : 'emerald';
-                const rawDur = String(r[colDur] || '').trim();
-                const parsedDur = rawDur ? parseDurationInput(rawDur) : 300;
-                importedItems.push({
-                  id: `cue-imp-${Date.now()}-${i}`,
-                  type: 'cue',
-                  cueNumber: String(r[colCue] || '').trim() || String(importedItems.filter(x => x.type === 'cue').length + 1),
-                  title: titleCol,
-                  subtitle: String(r[colSub] || ''),
-                  durationSec: parsedDur,
-                  color: validColors.has(rawTag) ? rawTag : 'emerald',
-                  notes: {
-                    video: String(r[colVideo] || ''),
-                    audio: String(r[colAudio] || ''),
-                    lighting: String(r[colLight] || ''),
-                    stage: String(r[colStage] || '')
-                  },
-                  isPublic: colPub !== -1 ? String(r[colPub] || 'YES').toUpperCase() !== 'NO' : true,
-                  skip: colStatus !== -1 ? String(r[colStatus] || 'ACTIVE').toUpperCase() === 'SKIPPED' : false
-                });
-              }
-            }
-
-            if (importedItems.length > 0) {
-              appState.items = importedItems;
-              const firstCue = importedItems.find(x => x.type === 'cue' && !x.skip);
-              if (firstCue) {
-                appState.playback.activeCueId = firstCue.id;
-                appState.playback.previewCueId = firstCue.id;
-                appState.playback.status = 'stopped';
-                appState.playback.cueStartTimestamp = null;
-                appState.playback.pausedElapsedSec = 0;
-              }
-              saveAndBroadcast(true);
-              showToast(`Imported ${importedItems.length} rows from Excel! Start & End dihitung otomatis.`, 'emerald');
-            } else {
-              showToast('No valid rundown rows found in Excel file.', 'amber');
-            }
+            openImportMapperModal(rows, file.name);
           } else {
             const text = ev.target.result;
             if (file.name.endsWith('.json')) {
@@ -4068,68 +4230,8 @@
                 out.push(cur.trim());
                 return out;
               };
-
-              const lines = text.split(/\r?\n/).filter(l => l.trim());
-              if (lines.length > 1) {
-                const hdr = parseCsvRow(lines[0]).map(h => h.toLowerCase());
-                const findCsvCol = (kws, fb) => {
-                  const idx = hdr.findIndex(h => kws.some(k => h === k || h.includes(k)));
-                  return idx !== -1 ? idx : fb;
-                };
-                const cCue = findCsvCol(['cue #', 'cue'], 0);
-                const cType = findCsvCol(['type'], 1);
-                const cDur = findCsvCol(['dur', 'duration'], 4);
-                const cTag = findCsvCol(['tag', 'color'], 5);
-                const cTitle = findCsvCol(['segment title', 'title', 'segment'], 6);
-                const cSub = findCsvCol(['presenter', 'subtitle'], 7);
-                const cVid = findCsvCol(['video', 'led'], 8);
-                const cAud = findCsvCol(['audio'], 9);
-                const cLgt = findCsvCol(['lighting', 'light'], 10);
-                const cStg = findCsvCol(['stage'], 11);
-                const cPub = findCsvCol(['public'], 12);
-                const cStat = findCsvCol(['status'], 13);
-
-                const validTags = new Set(TAG_COLORS.map(c => c.id));
-                const newItems = [];
-                for (let i = 1; i < lines.length; i++) {
-                  const clean = parseCsvRow(lines[i]);
-                  const typeCol = String(clean[cType] || 'CUE').trim().toUpperCase();
-                  const titleCol = String(clean[cTitle] || '').trim();
-                  if (!titleCol) continue;
-
-                  if (typeCol === 'GROUP') {
-                    newItems.push({ id: `grp-imp-${Date.now()}-${i}`, type: 'group', title: titleCol });
-                  } else if (typeCol === 'MILESTONE') {
-                    newItems.push({ id: `ms-imp-${Date.now()}-${i}`, type: 'milestone', title: titleCol });
-                  } else {
-                    const rawTag = String(clean[cTag] || 'emerald').trim().toLowerCase();
-                    newItems.push({
-                      id: `cue-imp-${Date.now()}-${i}`,
-                      type: 'cue',
-                      cueNumber: clean[cCue] || String(newItems.filter(x => x.type === 'cue').length + 1),
-                      title: titleCol,
-                      subtitle: clean[cSub] || '',
-                      durationSec: parseDurationInput(clean[cDur] || '00:05:00'),
-                      color: validTags.has(rawTag) ? rawTag : 'emerald',
-                      notes: {
-                        video: clean[cVid] || '',
-                        audio: clean[cAud] || '',
-                        lighting: clean[cLgt] || '',
-                        stage: clean[cStg] || ''
-                      },
-                      isPublic: String(clean[cPub] || 'YES').toUpperCase() !== 'NO',
-                      skip: String(clean[cStat] || 'ACTIVE').toUpperCase() === 'SKIPPED'
-                    });
-                  }
-                }
-                if (newItems.length > 0) {
-                  appState.items = newItems;
-                  saveAndBroadcast(true);
-                  showToast(`Imported ${newItems.length} rows from CSV.`, 'emerald');
-                } else {
-                  showToast('No valid cues found in CSV.', 'amber');
-                }
-              }
+              const rows = text.split(/\r?\n/).filter(l => l.trim()).map(parseCsvRow);
+              openImportMapperModal(rows, file.name);
             }
           }
         } catch (_) {
