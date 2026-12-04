@@ -1337,10 +1337,21 @@
             File: <strong id="imp-filename-label" class="text-emerald-400">rundown.xlsx</strong>
             <span id="imp-rowcount-label" class="text-zinc-500 ml-2">(0 baris)</span>
           </div>
-          <div class="flex items-center gap-2">
-            <label class="text-[10px] font-mono text-zinc-400">BARIS HEADER:</label>
-            <select id="imp-header-row-select" onchange="onImportHeaderRowChanged(Number(this.value))"
-              class="bg-[#161618] border border-[#2a2a30] rounded px-2 py-1 font-mono text-xs text-white focus:outline-none"></select>
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex items-center gap-1.5">
+              <label class="text-[10px] font-mono text-zinc-400">FORMAT DURASI:</label>
+              <select id="imp-dur-format-select" onchange="renderImportPreviewOnly()"
+                class="bg-[#161618] border border-emerald-500/40 rounded px-2 py-1 font-mono text-xs text-emerald-300 font-bold focus:outline-none">
+                <option value="hhmm">HH:MM (0:29 = 29 mnt • Format EO)</option>
+                <option value="mmss">MM:SS (05:00 = 5 mnt • CueFlow)</option>
+                <option value="mins">Angka = Menit (29 = 29 mnt)</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <label class="text-[10px] font-mono text-zinc-400">BARIS HEADER:</label>
+              <select id="imp-header-row-select" onchange="onImportHeaderRowChanged(Number(this.value))"
+                class="bg-[#161618] border border-[#2a2a30] rounded px-2 py-1 font-mono text-xs text-white focus:outline-none"></select>
+            </div>
           </div>
         </div>
 
@@ -2859,6 +2870,24 @@
       return 0;
     }
 
+    function parseDurationWithFormat(str, durMode = 'mmss') {
+      const clean = String(str ?? '').trim();
+      if (!clean) return 0;
+      if (clean.includes(':')) {
+        const parts = clean.split(':').map(n => parseInt(n, 10));
+        if (parts.length >= 3) {
+          return Math.max(0, (parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0));
+        }
+        if (parts.length === 2) {
+          if (durMode === 'hhmm') {
+            return Math.max(0, (parts[0] || 0) * 3600 + (parts[1] || 0) * 60);
+          }
+          return Math.max(0, (parts[0] || 0) * 60 + (parts[1] || 0));
+        }
+      }
+      return parseDurationInput(clean);
+    }
+
     function computeSchedule() {
       let cursorSec = timeStrToSeconds(appState.showStartTime);
       let totalDurationSec = 0;
@@ -4208,13 +4237,35 @@
         `;
       }).join('');
 
+      container.querySelectorAll('select').forEach(sel => {
+        sel.addEventListener('change', renderImportPreviewOnly);
+      });
+      renderImportPreviewOnly();
+    }
+
+    function renderImportPreviewOnly() {
+      if (!pendingImportData) return;
+      const { rows, headerIdx } = pendingImportData;
+      const hdrRow = rows[headerIdx] || [];
+      const maxCols = Math.max(hdrRow.length, ...rows.slice(headerIdx, headerIdx + 4).map(r => r.length));
+      const colOptions = Array.from({ length: maxCols }, (_, i) => {
+        const lbl = String(hdrRow[i] || '').trim() || `Kolom ${i + 1}`;
+        return { idx: i, label: `${lbl} (Kol ${i + 1})` };
+      });
+
+      const mDur = Number(document.getElementById('imp-map-dur')?.value ?? -1);
+      const durMode = document.getElementById('imp-dur-format-select')?.value || 'hhmm';
       const previewRows = rows.slice(headerIdx + 1, headerIdx + 4);
       const previewEl = document.getElementById('imp-preview-table');
       if (previewRows.length === 0) {
         previewEl.innerHTML = '<div class="text-zinc-500">Tidak ada baris data setelah baris header ini.</div>';
       } else {
         const ths = colOptions.map(o => `<th class="px-2 py-1 border border-[#2a2a30] bg-[#161618] text-zinc-400 font-mono whitespace-nowrap">${escapeHtml(o.label)}</th>`).join('');
-        const trs = previewRows.map(r => `<tr>${colOptions.map(o => `<td class="px-2 py-1 border border-[#2a2a30] text-zinc-300 max-w-[160px] truncate">${escapeHtml(String(r[o.idx] || ''))}</td>`).join('')}</tr>`).join('');
+        const trs = previewRows.map(r => `<tr>${colOptions.map(o => {
+          const raw = String(r[o.idx] || '');
+          const extra = (o.idx === mDur && raw.trim()) ? ` <span class="text-emerald-400 font-mono font-bold">→ ${formatDurationHHMMSS(parseDurationWithFormat(raw, durMode))}</span>` : '';
+          return `<td class="px-2 py-1 border border-[#2a2a30] text-zinc-300 max-w-[190px] truncate">${escapeHtml(raw)}${extra}</td>`;
+        }).join('')}</tr>`).join('');
         previewEl.innerHTML = `<table class="w-full border-collapse"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`;
       }
     }
@@ -4267,7 +4318,8 @@
           let parsedDur = 0;
           const rawDur = mDur !== -1 ? String(r[mDur] || '').trim() : '';
           if (rawDur) {
-            parsedDur = parseDurationInput(rawDur);
+            const durMode = document.getElementById('imp-dur-format-select')?.value || 'hhmm';
+            parsedDur = parseDurationWithFormat(rawDur, durMode);
           } else if (mStart !== -1 && mEnd !== -1 && String(r[mStart] || '').trim() && String(r[mEnd] || '').trim()) {
             const st = timeStrToSeconds(normalizeStartTimeInput(String(r[mStart])));
             const en = timeStrToSeconds(normalizeStartTimeInput(String(r[mEnd])));
