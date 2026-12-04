@@ -239,14 +239,6 @@
         </select>
       </div>
 
-      <!-- Global Delay Offset Controls & Re-Anchor to Start Time -->
-      <div class="flex items-center gap-1 bg-[#101012] border border-[#2a2a30] px-2 py-1 rounded-lg">
-        <span class="text-[10px] font-mono text-zinc-500">DELAY</span>
-        <button onclick="adjustDelay(-60)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">-1m</button>
-        <button onclick="adjustDelay(60)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">+1m</button>
-        <button onclick="adjustDelay(300)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">+5m</button>
-        <button onclick="resetToStartTimeAnchor()" title="Reset Delay Offset & Recalculate Rundown from Start Time" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-emerald-500/20 text-emerald-300 font-mono text-[11px] font-bold">0 / ANCHOR</button>
-      </div>
     </div>
 
     <!-- Playback Transport & Instant Cue +/-1m -->
@@ -268,6 +260,10 @@
         <button id="btn-roll-mode" title="Roll Mode (Wall-Clock Sync)" class="px-2.5 py-1.5 rounded-md bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-400 font-semibold text-xs flex items-center gap-1.5 transition">
           <i data-lucide="radio" class="w-3.5 h-3.5"></i>
           <span>ROLL</span>
+        </button>
+        <button id="btn-anchor-reset" onclick="resetToStartTimeAnchor()" title="Reset Delay Offset & Recalculate Rundown from Start Time" class="px-2.5 py-1.5 rounded-md bg-[#1e1e22] hover:bg-emerald-500/20 border border-[#2a2a30] text-emerald-300 font-mono font-bold text-xs flex items-center gap-1 transition">
+          <i data-lucide="anchor" class="w-3.5 h-3.5"></i>
+          <span>ANCHOR</span>
         </button>
       </div>
 
