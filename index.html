@@ -2046,11 +2046,11 @@
             if (hostConnections.length > 0) {
               broadcastToRemotePeers(false);
             }
-          }, 2000);
+          }, 1500);
         });
 
         peerInstance.on('connection', (conn) => {
-          hostConnections = hostConnections.filter(c => c && c.open && c.peer !== conn.peer);
+          hostConnections = hostConnections.filter(c => c && c.peer !== conn.peer);
           hostConnections.push(conn);
           updateRemoteClientCount();
 
@@ -2061,9 +2061,16 @@
           };
 
           if (conn.open) sendInitialState();
-          else conn.on('open', sendInitialState);
+          conn.on('open', () => {
+            updateRemoteClientCount();
+            sendInitialState();
+          });
 
-          conn.on('data', (msg) => {
+          conn.on('data', (rawMsg) => {
+            let msg = rawMsg;
+            if (typeof msg === 'string') {
+              try { msg = JSON.parse(msg); } catch (_) { return; }
+            }
             if (!msg) return;
             if (msg.type === 'PING_CLOCK') {
               try {
@@ -2365,7 +2372,17 @@
 
         peerInstance.on('open', () => {
           const hostPeerId = `cueflow-live-${cleanCode.toLowerCase()}`;
-          clientConnection = peerInstance.connect(hostPeerId, { reliable: true, serialization: 'json' });
+          clientConnection = peerInstance.connect(hostPeerId, { reliable: true });
+          let rxPacketCount = 0;
+          let lastStateSig = '';
+
+          const getStateSig = (st) => {
+            if (!st) return '';
+            const pb = st.playback || {};
+            const sm = st.stageMessage || {};
+            const sb = st.sponsorBanner || {};
+            return `${st.showTitle}|${st.showStartTime}|${st.delayOffsetSec}|${pb.activeCueId}|${pb.previewCueId}|${pb.status}|${pb.timerBoostPct}|${pb.endMode}|${(st.items || []).length}|${sm.visible}|${sm.text}|${sm.fullscreen}|${sb.visible}|${sb.text}`;
+          };
 
           clientConnection.on('open', () => {
             if (receiverConnectTimeout) clearTimeout(receiverConnectTimeout);
@@ -2401,7 +2418,11 @@
             setReceiverStatusUI(`Conn Error: ${cleanCode}`, true);
           });
 
-          clientConnection.on('data', (data) => {
+          clientConnection.on('data', (rawData) => {
+            let data = rawData;
+            if (typeof data === 'string') {
+              try { data = JSON.parse(data); } catch (_) { return; }
+            }
             if (!data) return;
             if (data.type === 'PONG_CLOCK' && typeof data.hostNow === 'number') {
               const now = Date.now();
@@ -2411,12 +2432,18 @@
               return;
             }
             if (data.type === 'REMOTE_STATE_SYNC' && data.state) {
+              rxPacketCount += 1;
               if (typeof data.hostNow === 'number' && remoteClockSkewMs === 0) {
                 remoteClockSkewMs = data.hostNow - Date.now();
               }
+              const newSig = getStateSig(data.state);
+              const needsRebuild = !!data.rebuildDOM || newSig !== lastStateSig;
+              lastStateSig = newSig;
               appState = data.state;
-              if (data.rebuildDOM) renderAllStaticViews();
+              applyLanguageAndTypography();
+              if (needsRebuild) renderAllStaticViews();
               updateRealtimeTick();
+              setReceiverStatusUI(`Live: ${cleanCode} (${rxPacketCount})`, false);
             }
           });
         });
