@@ -318,6 +318,74 @@
         </div>
       </div>
 
+      <!-- Audio Chime Alert Control -->
+      <div class="relative flex items-center">
+        <button id="btn-chime-toggle" type="button" onclick="toggleChimePanel()" title="Pengaturan Audio Chime (Notifikasi suara timer)"
+          class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-mono font-bold flex items-center gap-1.5 transition">
+          <i id="icon-chime-header" data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+          <span id="chime-header-badge">CHIME</span>
+        </button>
+
+        <!-- Audio Chime Settings Popover -->
+        <div id="chime-panel" class="hidden absolute right-0 top-full mt-2 w-72 bg-[#161618] border border-emerald-500/40 rounded-2xl p-3.5 shadow-2xl z-[9600] flex flex-col gap-3">
+          <div class="flex items-center justify-between border-b border-[#2a2a30] pb-2">
+            <div class="flex items-center gap-1.5">
+              <i data-lucide="bell-ring" class="w-4 h-4 text-emerald-400"></i>
+              <span class="text-xs font-extrabold text-white">Audio Chime Alerts</span>
+            </div>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-mono font-bold">
+              <input id="chime-enabled-toggle" type="checkbox" checked onchange="setChimeSetting('enabled', this.checked)" class="rounded accent-emerald-500" />
+              <span id="chime-enabled-label" class="text-emerald-400">ON</span>
+            </label>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between text-[10px] font-mono text-zinc-400 mb-1">
+              <span>VOLUME</span>
+              <span id="chime-volume-label" class="text-white font-bold">70%</span>
+            </div>
+            <input id="chime-volume-slider" type="range" min="10" max="100" step="5" value="70" oninput="setChimeSetting('volume', Number(this.value) / 100)"
+              class="w-full accent-emerald-500 cursor-pointer" />
+          </div>
+
+          <div class="space-y-1.5 text-xs text-zinc-200 border-t border-[#2a2a30] pt-2.5">
+            <div class="text-[10px] font-mono text-zinc-400 mb-1">BUNYIKAN SAAT:</div>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span>Cue Dimulai (START / GO)</span>
+              <input id="chime-onstart-toggle" type="checkbox" onchange="setChimeSetting('onStart', this.checked)" class="rounded accent-emerald-500" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-amber-300">Warning Threshold</span>
+              <input id="chime-onwarn-toggle" type="checkbox" checked onchange="setChimeSetting('onWarn', this.checked)" class="rounded accent-amber-500" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-rose-400">Critical / Danger Threshold</span>
+              <input id="chime-ondanger-toggle" type="checkbox" checked onchange="setChimeSetting('onDanger', this.checked)" class="rounded accent-rose-500" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-red-400 font-semibold">Waktu Habis (00:00)</span>
+              <input id="chime-onzero-toggle" type="checkbox" checked onchange="setChimeSetting('onZero', this.checked)" class="rounded accent-red-500" />
+            </label>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5 pt-2 border-t border-[#2a2a30]">
+            <button type="button" onclick="playBroadcastChime('warn', true)" class="py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-[11px] font-bold transition">Test Warn</button>
+            <button type="button" onclick="playBroadcastChime('zero', true)" class="py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-red-300 text-[11px] font-bold transition">Test 00:00</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- End-of-Cue Mode Selector -->
+      <div class="flex items-center gap-1 bg-[#101012] border border-[#2a2a30] px-2 py-1 rounded-lg" title="Mode saat waktu cue habis (00:00)">
+        <span class="text-[10px] font-mono text-zinc-500 hidden sm:inline">END</span>
+        <select id="header-end-mode" onchange="setEndMode(this.value)"
+          class="bg-[#161618] border border-[#2a2a30] rounded px-1.5 py-0.5 text-[10px] font-mono font-bold text-zinc-200 focus:outline-none">
+          <option value="overtime">Overtime (-)</option>
+          <option value="stop">Stop 00:00</option>
+          <option value="next">Auto-Next</option>
+        </select>
+      </div>
+
       <!-- Language Selector (ID / EN) & Font Family Selector -->
       <div class="flex items-center gap-1 bg-[#101012] border border-[#2a2a30] px-1.5 py-1 rounded-lg">
         <button type="button" id="btn-lang-en" onclick="setLanguage('en')" class="px-1.5 py-0.5 rounded font-mono text-[10px] font-extrabold bg-emerald-600 text-white transition">EN</button>
@@ -688,7 +756,7 @@
 
           <div class="flex justify-between font-mono text-[11px] text-zinc-400">
             <span id="op-elapsed-label">Elapsed: 00:00:00</span>
-            <span id="op-duration-label">Dur: 00:03:00</span>
+            <span class="inline-flex items-center gap-1">Dur: <input id="op-duration-input" type="text" value="00:03:00" title="Edit durasi cue aktif (HH:MM:SS atau MM:SS)" onchange="updateActiveCueDuration(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}" class="bg-[#101012] border border-[#2a2a30] focus:border-emerald-500 rounded px-1.5 py-0.5 w-20 text-center font-mono text-[11px] font-bold text-emerald-400 focus:outline-none tabular-nums" style="user-select: text;" /></span>
           </div>
 
           <!-- Big Touch Transport Triggers -->
@@ -721,12 +789,23 @@
 
       <!-- Center Column: Live Cue Stack -->
       <div class="flex-1 bg-[#141417] border border-[#2a2a30] rounded-2xl p-3.5 flex flex-col overflow-hidden min-w-0">
-        <div class="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[#2a2a30]">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[#2a2a30]">
           <span class="text-xs font-mono font-extrabold uppercase tracking-wider text-zinc-300" data-i18n="live_show_stack">Live Show Stack</span>
-          <label class="flex items-center gap-1.5 text-xs text-zinc-400 cursor-pointer">
-            <input id="op-autofollow-toggle" type="checkbox" checked class="rounded accent-emerald-500" />
-            <span data-i18n="autofollow_cue">Auto-Follow Cue</span>
-          </label>
+          <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-1 bg-[#101012] border border-[#2a2a30] rounded-md px-1.5 py-0.5">
+              <span class="text-[9px] font-mono text-zinc-500">END</span>
+              <select id="op-end-mode" onchange="setEndMode(this.value)"
+                class="bg-transparent text-[10px] font-mono font-bold text-zinc-200 focus:outline-none cursor-pointer">
+                <option value="overtime" class="bg-[#161618]">Overtime (-)</option>
+                <option value="stop" class="bg-[#161618]">Stop 00:00</option>
+                <option value="next" class="bg-[#161618]">Auto-Next</option>
+              </select>
+            </div>
+            <label title="Auto-scroll daftar cue saat berpindah cue" class="flex items-center gap-1 bg-[#101012] border border-[#2a2a30] hover:border-zinc-600 rounded-md px-2 py-0.5 text-[10px] font-mono font-semibold text-zinc-300 cursor-pointer transition">
+              <input id="op-autofollow-toggle" type="checkbox" checked class="w-3 h-3 rounded accent-emerald-500" />
+              <span data-i18n="autofollow_cue">Auto-Scroll</span>
+            </label>
+          </div>
         </div>
         <div id="operator-cue-list" class="flex-1 overflow-y-auto flex flex-col gap-2 pr-1"></div>
       </div>
@@ -1222,7 +1301,7 @@
         msg_sponsors_title: 'Stage Message & Sponsors',
         label_up_next: 'UP NEXT',
         live_show_stack: 'Live Show Stack',
-        autofollow_cue: 'Auto-Follow Cue',
+        autofollow_cue: 'Auto-Scroll',
         op_msg_editor_title: 'Stage Message Editor',
         takeover_toggle: 'Fullscreen Takeover',
         btn_send_live: 'SEND LIVE',
@@ -1249,7 +1328,7 @@
         msg_sponsors_title: 'Pesan Panggung & Sponsor',
         label_up_next: 'BERIKUTNYA',
         live_show_stack: 'Daftar Cue Live',
-        autofollow_cue: 'Ikuti Cue Otomatis',
+        autofollow_cue: 'Auto-Scroll',
         op_msg_editor_title: 'Editor Pesan Panggung',
         takeover_toggle: 'Layar Penuh Takeover',
         btn_send_live: 'KIRIM LIVE',
@@ -1289,7 +1368,8 @@
           previewCueId: 'cue-102',
           cueStartTimestamp: null,
           pausedElapsedSec: 0,
-          timerBoostPct: 0
+          timerBoostPct: 0,
+          endMode: 'overtime'
         },
         stageMessage: {
           text: '',
@@ -1338,6 +1418,14 @@
           }
         ],
         cuesheetExportCols: ['cue', 'start', 'end', 'dur', 'segment', 'video', 'audio', 'lighting', 'stage'],
+        audioChime: {
+          enabled: true,
+          volume: 0.7,
+          onStart: false,
+          onWarn: true,
+          onDanger: true,
+          onZero: true
+        },
         stageBg: '#0b0b0d',
         items: [
           { id: 'grp-1', type: 'group', title: '01 // PRE-SHOW & DOORS' },
@@ -1459,9 +1547,11 @@
             if (typeof parsed.autoDelaySync !== 'boolean') parsed.autoDelaySync = false;
             if (!parsed.language) parsed.language = 'en';
             if (!parsed.fontFamily) parsed.fontFamily = 'Plus Jakarta Sans';
+            if (!parsed.audioChime) parsed.audioChime = { enabled: true, volume: 0.7, onStart: false, onWarn: true, onDanger: true, onZero: true };
             if (!Array.isArray(parsed.cuesheetExportCols)) parsed.cuesheetExportCols = ['cue', 'start', 'end', 'dur', 'segment', 'video', 'audio', 'lighting', 'stage'];
             if (parsed.playback && typeof parsed.playback.timerBoostPct !== 'number') parsed.playback.timerBoostPct = 0;
             if (parsed.playback && !parsed.playback.previewCueId) parsed.playback.previewCueId = parsed.playback.activeCueId;
+            if (parsed.playback && !parsed.playback.endMode) parsed.playback.endMode = 'overtime';
             if (!parsed.sponsorBanner) {
               parsed.sponsorBanner = {
                 visible: false,
@@ -1525,6 +1615,8 @@
       if (!panel) return;
       panel.classList.toggle('hidden');
       updateTimeTravelUI();
+      updateChimeUI();
+      updateEndModeUI();
     }
 
     function setTimerBoostPct(pct) {
@@ -2195,6 +2287,143 @@
       return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     }
 
+    // =====================================================================
+    // WEB AUDIO API CHIME ALERT ENGINE
+    // =====================================================================
+    let cueflowAudioCtx = null;
+    let chimeTracker = { cueId: null, warnFired: false, dangerFired: false, zeroFired: false };
+
+    function ensureAudioContext() {
+      try {
+        if (!cueflowAudioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) cueflowAudioCtx = new Ctx();
+        }
+        if (cueflowAudioCtx && cueflowAudioCtx.state === 'suspended') {
+          cueflowAudioCtx.resume().catch(() => {});
+        }
+      } catch (_) {}
+      return cueflowAudioCtx;
+    }
+
+    function playToneNote(ctx, freq, startOffsetSec, durSec, type = 'sine', gainPeak = 0.25) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t0 = ctx.currentTime + startOffsetSec;
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t0);
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.01, gainPeak), t0 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + durSec);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + durSec + 0.02);
+    }
+
+    function playBroadcastChime(kind, forceTest = false) {
+      const cfg = appState.audioChime || { enabled: true, volume: 0.7 };
+      if (!forceTest && !cfg.enabled) return;
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+
+      const vol = Math.max(0.05, Math.min(1, Number(cfg.volume) || 0.7)) * 0.35;
+      try {
+        if (kind === 'start') {
+          playToneNote(ctx, 587.33, 0, 0.14, 'sine', vol);
+          playToneNote(ctx, 880.0, 0.12, 0.22, 'sine', vol);
+        } else if (kind === 'warn') {
+          playToneNote(ctx, 659.25, 0, 0.18, 'triangle', vol);
+          playToneNote(ctx, 659.25, 0.22, 0.22, 'triangle', vol);
+        } else if (kind === 'danger') {
+          playToneNote(ctx, 880.0, 0, 0.12, 'triangle', vol);
+          playToneNote(ctx, 987.77, 0.14, 0.18, 'triangle', vol);
+        } else if (kind === 'zero') {
+          playToneNote(ctx, 1046.5, 0, 0.16, 'sine', vol * 1.15);
+          playToneNote(ctx, 1046.5, 0.2, 0.16, 'sine', vol * 1.15);
+          playToneNote(ctx, 1318.5, 0.4, 0.38, 'sine', vol * 1.2);
+        }
+      } catch (_) {}
+    }
+
+    function setEndMode(mode) {
+      const valid = ['overtime', 'stop', 'next'].includes(mode) ? mode : 'overtime';
+      appState.playback.endMode = valid;
+      saveAndBroadcast(false);
+      updateEndModeUI();
+      const labels = { overtime: 'Overtime (hitung minus)', stop: 'Stop tepat di 00:00', next: 'Auto-Next cue berikutnya' };
+      showToast(`Mode waktu habis: ${labels[valid]}`, 'emerald');
+    }
+
+    function updateEndModeUI() {
+      const mode = appState.playback?.endMode || 'overtime';
+      const hEl = document.getElementById('header-end-mode');
+      const oEl = document.getElementById('op-end-mode');
+      if (hEl && hEl.value !== mode) hEl.value = mode;
+      if (oEl && oEl.value !== mode) oEl.value = mode;
+    }
+
+    function toggleChimePanel() {
+      ensureAudioContext();
+      const panel = document.getElementById('chime-panel');
+      if (!panel) return;
+      panel.classList.toggle('hidden');
+      updateChimeUI();
+    }
+
+    function setChimeSetting(key, val) {
+      ensureAudioContext();
+      if (!appState.audioChime) {
+        appState.audioChime = { enabled: true, volume: 0.7, onStart: false, onWarn: true, onDanger: true, onZero: true };
+      }
+      appState.audioChime[key] = val;
+      saveAndBroadcast(false);
+      updateChimeUI();
+    }
+
+    function updateChimeUI() {
+      const cfg = appState.audioChime || { enabled: true, volume: 0.7, onStart: false, onWarn: true, onDanger: true, onZero: true };
+      const btn = document.getElementById('btn-chime-toggle');
+      const icon = document.getElementById('icon-chime-header');
+      const badge = document.getElementById('chime-header-badge');
+      if (btn && icon && badge) {
+        if (cfg.enabled) {
+          btn.className = 'px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-mono font-bold flex items-center gap-1.5 transition';
+          icon.setAttribute('data-lucide', 'volume-2');
+          badge.textContent = 'CHIME';
+        } else {
+          btn.className = 'px-2.5 py-1.5 rounded-lg bg-[#101012] hover:bg-[#1e1e22] border border-[#2a2a30] text-zinc-500 text-xs font-mono font-bold flex items-center gap-1.5 transition';
+          icon.setAttribute('data-lucide', 'volume-x');
+          badge.textContent = 'MUTED';
+        }
+      }
+
+      const enEl = document.getElementById('chime-enabled-toggle');
+      const enLbl = document.getElementById('chime-enabled-label');
+      if (enEl) enEl.checked = !!cfg.enabled;
+      if (enLbl) {
+        enLbl.textContent = cfg.enabled ? 'ON' : 'OFF';
+        enLbl.className = cfg.enabled ? 'text-emerald-400' : 'text-zinc-500';
+      }
+
+      const volPct = Math.round((Number(cfg.volume) || 0.7) * 100);
+      const volLbl = document.getElementById('chime-volume-label');
+      const volSlider = document.getElementById('chime-volume-slider');
+      if (volLbl) volLbl.textContent = `${volPct}%`;
+      if (volSlider && Number(volSlider.value) !== volPct) volSlider.value = String(volPct);
+
+      const sEl = document.getElementById('chime-onstart-toggle');
+      const wEl = document.getElementById('chime-onwarn-toggle');
+      const dEl = document.getElementById('chime-ondanger-toggle');
+      const zEl = document.getElementById('chime-onzero-toggle');
+      if (sEl) sEl.checked = !!cfg.onStart;
+      if (wEl) wEl.checked = cfg.onWarn !== false;
+      if (dEl) dEl.checked = cfg.onDanger !== false;
+      if (zEl) zEl.checked = cfg.onZero !== false;
+
+      if (window.lucide) lucide.createIcons();
+    }
+
     function getWallClockSecondsOfDay(ms) {
       const d = new Date(ms);
       return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
@@ -2279,6 +2508,8 @@
         appState.playback.status = 'running';
         appState.playback.cueStartTimestamp = nowMs;
         saveAndBroadcast(true);
+        chimeTracker = { cueId: target.id, warnFired: false, dangerFired: false, zeroFired: false };
+        if (appState.audioChime?.onStart) playBroadcastChime('start');
         showToast(`ON AIR Cue ${target.cueNumber || ''}: ${target.title}`, 'red');
       } else {
         saveAndBroadcast(true);
@@ -2371,6 +2602,7 @@
     }
 
     function stopPlayback() {
+      chimeTracker = { cueId: null, warnFired: false, dangerFired: false, zeroFired: false };
       appState.playback.status = 'stopped';
       appState.playback.cueStartTimestamp = null;
       appState.playback.pausedElapsedSec = 0;
@@ -2407,6 +2639,15 @@
       const sign = deltaSec >= 0 ? '+' : '-';
       const absMin = Math.round(Math.abs(deltaSec) / 60);
       showToast(`Active Timer ${sign}${absMin}m (Dur: ${formatDurationHHMMSS(newDur)})`, deltaSec >= 0 ? 'emerald' : 'amber');
+    }
+
+    function updateActiveCueDuration(rawVal) {
+      const { computed } = computeSchedule();
+      const cues = getPlayableCues(computed);
+      if (cues.length === 0) return;
+      const activeCue = cues.find(c => c.id === appState.playback.activeCueId) || cues[0];
+      updateItemField(activeCue.id, 'durationSec', rawVal, true);
+      showToast(`Durasi Cue ${activeCue.cueNumber || ''} diubah ke ${formatDurationHHMMSS(parseDurationInput(rawVal))}`, 'emerald');
     }
 
     // =====================================================================
@@ -4092,9 +4333,14 @@
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-1.5 h-10 rounded-full shrink-0" style="background-color: ${colorHex}"></div>
               <div class="font-mono text-xs font-bold text-zinc-400 w-10 shrink-0">#${escapeHtml(item.cueNumber || '')}</div>
-              <div class="font-mono text-xs text-zinc-300 tabular-nums shrink-0">
-                <div>${secondsToHMS(item.effStartSec)}</div>
-                <div class="text-[10px] text-zinc-500">${formatDurationHHMMSS(item.durationSec)}</div>
+              <div class="flex flex-col gap-0.5 font-mono text-xs tabular-nums shrink-0">
+                <div class="text-xs font-semibold text-zinc-200 px-1">${secondsToHMS(item.effStartSec)}</div>
+                <input type="text" value="${formatDurationHHMMSS(item.durationSec)}"
+                  title="Klik untuk ubah durasi langsung (HH:MM:SS atau MM:SS)"
+                  onclick="event.stopPropagation()"
+                  onkeydown="if(event.key==='Enter'){this.blur();}"
+                  onchange="updateItemField('${item.id}', 'durationSec', this.value)"
+                  class="editable-input font-mono text-xs font-semibold text-emerald-400 w-20 px-1 py-0 tabular-nums" style="user-select: text;" />
               </div>
               <div class="min-w-0">
                 <div class="text-sm font-bold text-white truncate">${escapeHtml(item.title)}</div>
@@ -4102,7 +4348,7 @@
               </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              ${isLiveOnAir ? '<span class="px-2 py-0.5 rounded bg-red-600 text-white font-mono text-[10px] font-extrabold animate-pulse">ON AIR</span><span id="op-list-active-rem" class="px-2 py-0.5 rounded bg-red-950/90 border border-red-500/50 text-red-200 font-mono text-[11px] font-extrabold tabular-nums">--:--</span>' : (isPreview ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono text-[10px] font-bold">PREVIEW</span>' : (isCurrent ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-[10px] font-bold">PAUSED</span>' : ''))}
+              ${isLiveOnAir ? `<span class="px-2 py-0.5 rounded bg-red-600 text-white font-mono text-[10px] font-extrabold animate-pulse">ON AIR</span><span id="op-list-active-rem" class="px-2 py-0.5 rounded bg-red-950/90 border border-red-500/50 text-red-200 font-mono text-[11px] font-extrabold tabular-nums">--:--</span><span id="op-list-active-end" class="px-2 py-0.5 rounded bg-[#101012] border border-[#2a2a30] text-zinc-300 font-mono text-[10px] font-bold tabular-nums">END ${secondsToHMS(item.effEndSec)}</span>` : (isPreview ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono text-[10px] font-bold">PREVIEW</span>' : (isCurrent ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-[10px] font-bold">PAUSED</span>' : ''))}
               <button onclick="event.stopPropagation(); loadCue('${item.id}', true)"
                 class="px-2.5 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-emerald-600 text-zinc-300 hover:text-white text-xs font-bold transition">
                 GO
@@ -4353,6 +4599,57 @@
         ? Math.min(100, Math.max(0, (elapsedSec / activeCue.durationSec) * 100))
         : 0;
 
+      if (activeCue && (appState.playback.status === 'running' || appState.playback.status === 'roll')) {
+        if (chimeTracker.cueId !== activeCue.id) {
+          chimeTracker = { cueId: activeCue.id, warnFired: false, dangerFired: false, zeroFired: false };
+        }
+        const cfg = appState.audioChime || { enabled: true, onWarn: true, onDanger: true, onZero: true };
+        if (cfg.enabled) {
+          if (cfg.onWarn && remainingSec <= appState.warnThresholdSec && remainingSec > appState.dangerThresholdSec && !chimeTracker.warnFired) {
+            chimeTracker.warnFired = true;
+            playBroadcastChime('warn');
+          }
+          if (cfg.onDanger && remainingSec <= appState.dangerThresholdSec && remainingSec > 0 && !chimeTracker.dangerFired) {
+            chimeTracker.dangerFired = true;
+            playBroadcastChime('danger');
+          }
+          if (cfg.onZero && remainingSec <= 0 && !chimeTracker.zeroFired) {
+            chimeTracker.zeroFired = true;
+            playBroadcastChime('zero');
+          }
+        }
+      }
+
+      if (activeCue && appState.playback.status === 'running' && remainingSec <= 0 && !isRemoteReceiver) {
+        const endMode = appState.playback.endMode || 'overtime';
+        if (endMode === 'stop') {
+          appState.playback.pausedElapsedSec = activeCue.durationSec;
+          appState.playback.status = 'paused';
+          appState.playback.cueStartTimestamp = null;
+          remainingSec = 0;
+          elapsedSec = activeCue.durationSec;
+          saveAndBroadcast(true);
+          showToast(`Cue ${activeCue.cueNumber || ''} selesai — berhenti di 00:00.`, 'amber');
+        } else if (endMode === 'next') {
+          if (nextCueObj) {
+            loadCue(nextCueObj.id, true);
+            if (currentView === 'operator' && document.getElementById('op-autofollow-toggle')?.checked) {
+              const row = document.getElementById(`op-row-${nextCueObj.id}`);
+              if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            return;
+          } else {
+            appState.playback.pausedElapsedSec = activeCue.durationSec;
+            appState.playback.status = 'paused';
+            appState.playback.cueStartTimestamp = null;
+            remainingSec = 0;
+            elapsedSec = activeCue.durationSec;
+            saveAndBroadcast(true);
+            showToast('Cue terakhir selesai — berhenti di 00:00.', 'amber');
+          }
+        }
+      }
+
       const isOvertime = remainingSec < 0;
       const isDanger = !isOvertime && remainingSec <= appState.dangerThresholdSec && appState.playback.status !== 'stopped';
       const isWarning = !isOvertime && !isDanger && remainingSec <= appState.warnThresholdSec && appState.playback.status !== 'stopped';
@@ -4526,7 +4823,10 @@
       opBar.style.width = `${progressPct}%`;
       opBar.className = `h-full transition-all duration-200 ${barFillColor}`;
       document.getElementById('op-elapsed-label').textContent = `Elapsed: ${formatDurationHHMMSS(elapsedSec)}`;
-      document.getElementById('op-duration-label').textContent = `Dur: ${activeCue ? formatDurationHHMMSS(activeCue.durationSec) : '00:00:00'}`;
+      const opDurInput = document.getElementById('op-duration-input');
+      if (opDurInput && document.activeElement !== opDurInput) {
+        opDurInput.value = activeCue ? formatDurationHHMMSS(activeCue.durationSec) : '00:00:00';
+      }
       document.getElementById('op-pause-label').textContent = appState.playback.status === 'running' ? 'PAUSE' : (appState.playback.status === 'paused' ? 'RESUME' : 'START');
 
       const notesContainer = document.getElementById('op-now-notes');
