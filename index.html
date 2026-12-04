@@ -2454,15 +2454,27 @@
     }
 
     function parseDurationInput(str) {
-      const clean = (str || '').trim();
+      if (typeof str === 'number' && !isNaN(str)) {
+        if (str > 0 && str < 1) return Math.round(str * 86400);
+        return Math.max(0, Math.round(str * 60));
+      }
+      const clean = String(str ?? '').trim();
       if (!clean) return 0;
       if (clean.includes(':')) {
-        const parts = clean.split(':').map(Number);
-        if (parts.length === 2) return (parts[0] || 0) * 60 + (parts[1] || 0);
-        if (parts.length === 3) return (parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
+        const parts = clean.split(':').map(n => parseInt(n, 10));
+        if (parts.length === 2) return Math.max(0, (parts[0] || 0) * 60 + (parts[1] || 0));
+        if (parts.length >= 3) return Math.max(0, (parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0));
       }
-      const num = parseInt(clean, 10);
-      return isNaN(num) ? 0 : num * 60;
+      const secMatch = clean.match(/^(\d+(?:\.\d+)?)\s*(s|sec|dtk|detik)$/i);
+      if (secMatch) return Math.max(0, Math.round(parseFloat(secMatch[1])));
+      const minMatch = clean.match(/^(\d+(?:\.\d+)?)\s*(m|min|mnt|menit)$/i);
+      if (minMatch) return Math.max(0, Math.round(parseFloat(minMatch[1]) * 60));
+      const fNum = parseFloat(clean);
+      if (!isNaN(fNum)) {
+        if (fNum > 0 && fNum < 1) return Math.round(fNum * 86400);
+        return Math.max(0, Math.round(fNum * 60));
+      }
+      return 0;
     }
 
     function computeSchedule() {
@@ -3641,9 +3653,12 @@
             const data = new Uint8Array(ev.target.result);
             const workbook = XLSX.read(data, { type: 'array' });
             const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-            const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+            const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, raw: false, defval: '' });
 
-            let headerIdx = rows.findIndex(r => Array.isArray(r) && (String(r[0] || '').toLowerCase().includes('cue') || String(r[1] || '').toLowerCase() === 'type'));
+            let headerIdx = rows.findIndex(r => Array.isArray(r) && r.some(c => {
+              const lc = String(c || '').trim().toLowerCase();
+              return lc.includes('segment') || lc === 'title' || lc === 'activity' || lc === 'dur' || lc === 'duration' || lc === 'durasi' || lc === 'type';
+            }));
             if (headerIdx === -1) headerIdx = 0;
 
             const hdrRow = (rows[headerIdx] || []).map(h => String(h || '').trim().toLowerCase());
@@ -3652,20 +3667,19 @@
               return idx !== -1 ? idx : fallbackIdx;
             };
 
-            const colCue = findCol(['cue #', 'cue'], 0);
-            const colType = findCol(['type'], 1);
-            const colDur = findCol(['dur', 'duration'], 4);
-            const colTag = findCol(['tag', 'color'], 5);
-            const colTitle = findCol(['segment title', 'title', 'segment'], 6);
-            const colSub = findCol(['presenter', 'subtitle'], 7);
-            const colVideo = findCol(['video', 'led'], 8);
-            const colAudio = findCol(['audio'], 9);
+            const colCue = findCol(['cue #', 'cue', 'no'], 0);
+            const colType = findCol(['type', 'tipe'], -1);
+            const colDur = findCol(['dur', 'duration', 'durasi'], 4);
+            const colTag = findCol(['tag', 'color', 'warna'], -1);
+            const colTitle = findCol(['segment title', 'title', 'segment', 'activity', 'acara'], 6);
+            const colSub = findCol(['presenter', 'subtitle', 'pic', 'speaker'], 7);
+            const colVideo = findCol(['video', 'led', 'visual'], 8);
+            const colAudio = findCol(['audio', 'sound'], 9);
             const colLight = findCol(['lighting', 'light'], 10);
-            const colStage = findCol(['stage'], 11);
-            const colPub = findCol(['public'], 12);
-            const colStatus = findCol(['status'], 13);
+            const colStage = findCol(['stage', 'crew'], 11);
+            const colPub = findCol(['public'], -1);
+            const colStatus = findCol(['status'], -1);
 
-            // Also read SHOW TITLE & START TIME metadata if present in top rows
             for (let m = 0; m < headerIdx; m++) {
               const mr = rows[m] || [];
               mr.forEach((cell, cIdx) => {
@@ -3680,23 +3694,25 @@
             for (let i = headerIdx + 1; i < rows.length; i++) {
               const r = rows[i];
               if (!r || r.length === 0) continue;
-              const typeCol = String(r[colType] || 'CUE').trim().toUpperCase();
+              const typeCol = colType !== -1 ? String(r[colType] || 'CUE').trim().toUpperCase() : 'CUE';
               const titleCol = String(r[colTitle] || '').trim();
               if (!titleCol) continue;
 
               if (typeCol === 'GROUP') {
                 importedItems.push({ id: `grp-imp-${Date.now()}-${i}`, type: 'group', title: titleCol });
-              } else if (typeCol === 'MILESTONE') {
+              } else if (typeCol === 'MILESTONE' || typeCol === 'FLAG') {
                 importedItems.push({ id: `ms-imp-${Date.now()}-${i}`, type: 'milestone', title: titleCol });
               } else {
-                const rawTag = String(r[colTag] || 'emerald').trim().toLowerCase();
+                const rawTag = colTag !== -1 ? String(r[colTag] || 'emerald').trim().toLowerCase() : 'emerald';
+                const rawDur = String(r[colDur] || '').trim();
+                const parsedDur = rawDur ? parseDurationInput(rawDur) : 300;
                 importedItems.push({
                   id: `cue-imp-${Date.now()}-${i}`,
                   type: 'cue',
-                  cueNumber: String(r[colCue] || importedItems.filter(x => x.type === 'cue').length + 1),
+                  cueNumber: String(r[colCue] || '').trim() || String(importedItems.filter(x => x.type === 'cue').length + 1),
                   title: titleCol,
                   subtitle: String(r[colSub] || ''),
-                  durationSec: parseDurationInput(String(r[colDur] || '00:05:00')),
+                  durationSec: parsedDur,
                   color: validColors.has(rawTag) ? rawTag : 'emerald',
                   notes: {
                     video: String(r[colVideo] || ''),
@@ -3704,16 +3720,24 @@
                     lighting: String(r[colLight] || ''),
                     stage: String(r[colStage] || '')
                   },
-                  isPublic: String(r[colPub] || 'YES').toUpperCase() !== 'NO',
-                  skip: String(r[colStatus] || 'ACTIVE').toUpperCase() === 'SKIPPED'
+                  isPublic: colPub !== -1 ? String(r[colPub] || 'YES').toUpperCase() !== 'NO' : true,
+                  skip: colStatus !== -1 ? String(r[colStatus] || 'ACTIVE').toUpperCase() === 'SKIPPED' : false
                 });
               }
             }
 
             if (importedItems.length > 0) {
               appState.items = importedItems;
+              const firstCue = importedItems.find(x => x.type === 'cue' && !x.skip);
+              if (firstCue) {
+                appState.playback.activeCueId = firstCue.id;
+                appState.playback.previewCueId = firstCue.id;
+                appState.playback.status = 'stopped';
+                appState.playback.cueStartTimestamp = null;
+                appState.playback.pausedElapsedSec = 0;
+              }
               saveAndBroadcast(true);
-              showToast(`Imported ${importedItems.length} rows from Excel!`, 'emerald');
+              showToast(`Imported ${importedItems.length} rows from Excel! Start & End dihitung otomatis.`, 'emerald');
             } else {
               showToast('No valid rundown rows found in Excel file.', 'amber');
             }
