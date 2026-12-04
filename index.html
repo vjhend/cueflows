@@ -259,7 +259,6 @@
       <!-- Global Delay Offset Controls & Re-Anchor to Start Time -->
       <div class="hidden xl:flex items-center gap-1 bg-[#101012] border border-[#2a2a30] px-2 py-1 rounded-lg">
         <span class="text-[10px] font-mono text-zinc-500">DELAY</span>
-        <button id="btn-auto-delay" onclick="toggleAutoDelay()" title="Auto-Sync Delay based on wall clock when cue starts" class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono text-[10px] font-bold transition">AUTO</button>
         <button onclick="adjustDelay(-60)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">-1m</button>
         <button onclick="adjustDelay(60)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">+1m</button>
         <button onclick="adjustDelay(300)" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px]">+5m</button>
@@ -402,6 +401,7 @@
       <!-- Telemetry & Output Launchers -->
       <div class="flex items-center gap-1.5">
         <div class="hidden sm:flex items-center gap-2 bg-[#101012] border border-[#2a2a30] px-2.5 py-1.5 rounded-lg">
+          <button id="btn-auto-delay" onclick="toggleAutoDelay()" title="Auto-Sync Delay berdasarkan jam sistem saat cue dimulai" class="px-1.5 py-0.5 rounded bg-[#1e1e22] text-zinc-500 border border-[#2a2a30] font-mono text-[10px] font-bold transition">AUTO</button>
           <span id="header-offset-badge" class="font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 tabular-nums">ON TIME 00:00</span>
           <span class="text-[11px] font-mono text-zinc-500">RUN <strong id="header-total-runtime" class="text-zinc-300 tabular-nums">01:17:00</strong></span>
           <span id="header-wall-clock" class="font-mono text-xs font-extrabold text-white border-l border-[#2a2a30] pl-2 tabular-nums">09:00:00</span>
@@ -2690,7 +2690,7 @@
         if (compItem) {
           const normalizedEnd = normalizeStartTimeInput(rawValue);
           const newEndSec = timeStrToSeconds(normalizedEnd);
-          let diffSec = newEndSec - compItem.effStartSec;
+          let diffSec = newEndSec - compItem.schedStartSec;
           if (diffSec < 0) diffSec += 86400;
           item.durationSec = Math.max(0, diffSec);
         }
@@ -3327,14 +3327,14 @@
       }
       if (item.type === 'milestone') {
         if (colKey === 'cue') return 'FLAG';
-        if (colKey === 'start') return secondsToHMS(item.effStartSec);
+        if (colKey === 'start') return secondsToHMS(item.schedStartSec);
         if (colKey === 'segment') return item.title || '';
         return '';
       }
       switch (colKey) {
         case 'cue': return item.cueNumber || '';
-        case 'start': return secondsToHMS(item.effStartSec);
-        case 'end': return secondsToHMS(item.effEndSec);
+        case 'start': return secondsToHMS(item.schedStartSec);
+        case 'end': return secondsToHMS(item.schedEndSec);
         case 'dur': return formatDurationHHMMSS(item.durationSec);
         case 'segment': return item.subtitle ? `${item.title}\n${item.subtitle}` : (item.title || '');
         case 'audio': return item.notes?.audio || '';
@@ -3421,14 +3421,14 @@
         if (item.type === 'group') {
           sheetData.push(['', 'GROUP', '', '', '', item.title, '', '', '', '', '', '', '']);
         } else if (item.type === 'milestone') {
-          sheetData.push(['', 'MILESTONE', secondsToHMS(item.effStartSec), '', '', item.title, '', '', '', '', '', '', '']);
+          sheetData.push(['', 'MILESTONE', secondsToHMS(item.schedStartSec), '', '', item.title, '', '', '', '', '', '', '']);
         } else {
           sheetData.push([
             item.cueNumber || '',
             'CUE',
-            secondsToHMS(item.effStartSec),
+            secondsToHMS(item.schedStartSec),
             formatDurationHHMMSS(item.durationSec),
-            secondsToHMS(item.effEndSec),
+            secondsToHMS(item.schedEndSec),
             item.title || '',
             item.subtitle || '',
             item.notes?.audio || '',
@@ -3472,7 +3472,7 @@
           return `<tr style="background:#f4f4f5;font-weight:800;"><td colspan="${colCount}" style="padding:8px 10px;border:1px solid #d4d4d8;text-transform:uppercase;font-size:11px;letter-spacing:0.04em;">${escapeHtml(item.title)}</td></tr>`;
         }
         if (item.type === 'milestone') {
-          return `<tr style="background:#f0f9ff;font-weight:700;"><td colspan="${colCount}" style="padding:6px 10px;border:1px solid #d4d4d8;font-family:monospace;font-size:11px;">FLAG • ${secondsToHMS(item.effStartSec)} — ${escapeHtml(item.title)}</td></tr>`;
+          return `<tr style="background:#f0f9ff;font-weight:700;"><td colspan="${colCount}" style="padding:6px 10px;border:1px solid #d4d4d8;font-family:monospace;font-size:11px;">FLAG • ${secondsToHMS(item.schedStartSec)} — ${escapeHtml(item.title)}</td></tr>`;
         }
 
         const tdsHtml = colsMeta.map(col => {
@@ -3480,10 +3480,10 @@
             return `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-family:monospace;font-weight:700;text-align:center;">${escapeHtml(item.cueNumber || '')}</td>`;
           }
           if (col.key === 'start') {
-            return `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-family:monospace;white-space:nowrap;">${secondsToHMS(item.effStartSec)}</td>`;
+            return `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-family:monospace;white-space:nowrap;">${secondsToHMS(item.schedStartSec)}</td>`;
           }
           if (col.key === 'end') {
-            return `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-family:monospace;white-space:nowrap;">${secondsToHMS(item.effEndSec)}</td>`;
+            return `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-family:monospace;white-space:nowrap;">${secondsToHMS(item.schedEndSec)}</td>`;
           }
           if (col.key === 'dur') {
             return `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-family:monospace;white-space:nowrap;">${formatDurationHHMMSS(item.durationSec)}</td>`;
@@ -3589,14 +3589,14 @@
       const headers = ['Cue #', 'Type', 'Start', 'Duration', 'End', 'Title', 'Subtitle', 'Audio', 'Lighting', 'Video/LED', 'Stage'];
       const rows = computed.map(item => {
         if (item.type !== 'cue') {
-          return ['', item.type.toUpperCase(), secondsToHMS(item.effStartSec), '', '', `"${item.title.replace(/"/g, '""')}"`, '', '', '', '', ''];
+          return ['', item.type.toUpperCase(), secondsToHMS(item.schedStartSec), '', '', `"${item.title.replace(/"/g, '""')}"`, '', '', '', '', ''];
         }
         return [
           `"${item.cueNumber || ''}"`,
           'CUE',
-          secondsToHMS(item.effStartSec),
+          secondsToHMS(item.schedStartSec),
           formatDurationHHMMSS(item.durationSec),
-          secondsToHMS(item.effEndSec),
+          secondsToHMS(item.schedEndSec),
           `"${(item.title || '').replace(/"/g, '""')}"`,
           `"${(item.subtitle || '').replace(/"/g, '""')}"`,
           `"${(item.notes?.audio || '').replace(/"/g, '""')}"`,
@@ -4179,7 +4179,7 @@
                 </div>
               </td>
               <td class="py-1.5 px-2 font-mono text-[11px] text-sky-400">FLAG</td>
-              <td class="py-1.5 px-2 font-mono text-xs text-sky-300 tabular-nums">${secondsToHMS(item.effStartSec)}</td>
+              <td class="py-1.5 px-2 font-mono text-xs text-sky-300 tabular-nums">${secondsToHMS(item.schedStartSec)}</td>
               <td colspan="9" class="py-1.5 px-2">
                 <input type="text" value="${escapeHtml(item.title)}" onchange="updateItemField('${item.id}', 'title', this.value)"
                   class="editable-input font-mono text-xs font-bold text-sky-300 w-full px-2 py-0.5" />
@@ -4219,12 +4219,11 @@
             </td>
 
             <td class="py-2 px-2 align-top font-mono text-xs tabular-nums">
-              <div class="mt-1.5 ${appState.delayOffsetSec > 0 ? 'text-amber-300 font-semibold' : (appState.delayOffsetSec < 0 ? 'text-sky-300 font-semibold' : 'text-zinc-300')}">${secondsToHMS(item.effStartSec)}</div>
-              ${appState.delayOffsetSec !== 0 ? `<div class="text-[10px] text-zinc-500 line-through">${secondsToHMS(item.schedStartSec)}</div>` : ''}
+              <div class="mt-1.5 text-zinc-300">${secondsToHMS(item.schedStartSec)}</div>
             </td>
 
             <td class="py-2 px-2 align-top">
-              <input type="text" value="${secondsToHMS(item.effEndSec)}" onchange="updateItemField('${item.id}', 'endTime', this.value)"
+              <input type="text" value="${secondsToHMS(item.schedEndSec)}" onchange="updateItemField('${item.id}', 'endTime', this.value)"
                 title="Edit End Time (HH:MM:SS) to auto-calculate Duration"
                 class="editable-input font-mono text-xs text-zinc-300 w-24 px-2 py-1 tabular-nums" />
             </td>
@@ -4312,7 +4311,7 @@
           return `<div class="px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-amber-400 bg-[#161618] border border-[#2a2a30] rounded-lg">${escapeHtml(item.title)}</div>`;
         }
         if (item.type === 'milestone') {
-          return `<div class="px-3 py-1 text-[11px] font-mono text-sky-400 flex items-center gap-2"><span>⚑ ${secondsToHMS(item.effStartSec)}</span><span>— ${escapeHtml(item.title)}</span></div>`;
+          return `<div class="px-3 py-1 text-[11px] font-mono text-sky-400 flex items-center gap-2"><span>⚑ ${secondsToHMS(item.schedStartSec)}</span><span>— ${escapeHtml(item.title)}</span></div>`;
         }
 
         const isCurrent = item.id === appState.playback.activeCueId;
@@ -4334,7 +4333,7 @@
               <div class="w-1.5 h-10 rounded-full shrink-0" style="background-color: ${colorHex}"></div>
               <div class="font-mono text-xs font-bold text-zinc-400 w-10 shrink-0">#${escapeHtml(item.cueNumber || '')}</div>
               <div class="flex flex-col gap-0.5 font-mono text-xs tabular-nums shrink-0">
-                <div class="text-xs font-semibold text-zinc-200 px-1">${secondsToHMS(item.effStartSec)}</div>
+                <div class="text-xs font-semibold text-zinc-200 px-1">${secondsToHMS(item.schedStartSec)}</div>
                 <input type="text" value="${formatDurationHHMMSS(item.durationSec)}"
                   title="Klik untuk ubah durasi langsung (HH:MM:SS atau MM:SS)"
                   onclick="event.stopPropagation()"
@@ -4348,7 +4347,7 @@
               </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              ${isLiveOnAir ? `<span class="px-2 py-0.5 rounded bg-red-600 text-white font-mono text-[10px] font-extrabold animate-pulse">ON AIR</span><span id="op-list-active-rem" class="px-2 py-0.5 rounded bg-red-950/90 border border-red-500/50 text-red-200 font-mono text-[11px] font-extrabold tabular-nums">--:--</span><span id="op-list-active-end" class="px-2 py-0.5 rounded bg-[#101012] border border-[#2a2a30] text-zinc-300 font-mono text-[10px] font-bold tabular-nums">END ${secondsToHMS(item.effEndSec)}</span>` : (isPreview ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono text-[10px] font-bold">PREVIEW</span>' : (isCurrent ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-[10px] font-bold">PAUSED</span>' : ''))}
+              ${isLiveOnAir ? `<span class="px-2 py-0.5 rounded bg-red-600 text-white font-mono text-[10px] font-extrabold animate-pulse">ON AIR</span><span id="op-list-active-rem" class="px-2 py-0.5 rounded bg-red-950/90 border border-red-500/50 text-red-200 font-mono text-[11px] font-extrabold tabular-nums">--:--</span><span id="op-list-active-end" class="px-2 py-0.5 rounded bg-[#101012] border border-[#2a2a30] text-zinc-300 font-mono text-[10px] font-bold tabular-nums">END ${secondsToHMS(item.schedEndSec)}</span>` : (isPreview ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono text-[10px] font-bold">PREVIEW</span>' : (isCurrent ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-[10px] font-bold">PAUSED</span>' : ''))}
               <button onclick="event.stopPropagation(); loadCue('${item.id}', true)"
                 class="px-2.5 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-emerald-600 text-zinc-300 hover:text-white text-xs font-bold transition">
                 GO
@@ -4375,7 +4374,7 @@
           return `<tr class="bg-[#1e1e22]"><td colspan="9" class="py-2.5 px-3 font-mono text-xs font-extrabold uppercase tracking-wider text-amber-400">${escapeHtml(item.title)}</td></tr>`;
         }
         if (item.type === 'milestone') {
-          return `<tr class="bg-sky-950/25"><td class="py-2 px-3 font-mono text-xs text-sky-400">FLAG</td><td class="py-2 px-3 font-mono text-xs text-sky-300 tabular-nums">${secondsToHMS(item.effStartSec)}</td><td colspan="7" class="py-2 px-3 font-mono text-xs font-bold text-sky-300">${escapeHtml(item.title)}</td></tr>`;
+          return `<tr class="bg-sky-950/25"><td class="py-2 px-3 font-mono text-xs text-sky-400">FLAG</td><td class="py-2 px-3 font-mono text-xs text-sky-300 tabular-nums">${secondsToHMS(item.schedStartSec)}</td><td colspan="7" class="py-2 px-3 font-mono text-xs font-bold text-sky-300">${escapeHtml(item.title)}</td></tr>`;
         }
 
         const isCurrent = item.id === appState.playback.activeCueId;
@@ -4384,8 +4383,8 @@
         return `
           <tr class="${rowClass}">
             <td class="py-3 px-3 font-mono font-bold text-zinc-300">${escapeHtml(item.cueNumber || '')}</td>
-            <td class="py-3 px-3 font-mono text-zinc-200 tabular-nums">${secondsToHMS(item.effStartSec)}</td>
-            <td class="py-3 px-3 font-mono text-zinc-400 tabular-nums">${secondsToHMS(item.effEndSec)}</td>
+            <td class="py-3 px-3 font-mono text-zinc-200 tabular-nums">${secondsToHMS(item.schedStartSec)}</td>
+            <td class="py-3 px-3 font-mono text-zinc-400 tabular-nums">${secondsToHMS(item.schedEndSec)}</td>
             <td class="py-3 px-3 font-mono text-emerald-400 tabular-nums">${formatDurationHHMMSS(item.durationSec)}</td>
             <td class="py-3 px-3">
               <div class="font-bold text-white">${escapeHtml(item.title)}</div>
@@ -4424,14 +4423,14 @@
           return `<div class="pt-3 pb-1 text-xs font-mono font-extrabold uppercase tracking-wider text-amber-400">${escapeHtml(item.title)}</div>`;
         }
         if (item.type === 'milestone') {
-          return `<div class="px-3 py-2 rounded-lg bg-sky-950/30 border border-sky-800/40 text-xs font-mono text-sky-300">⚑ ${secondsToHMS(item.effStartSec)} — ${escapeHtml(item.title)}</div>`;
+          return `<div class="px-3 py-2 rounded-lg bg-sky-950/30 border border-sky-800/40 text-xs font-mono text-sky-300">⚑ ${secondsToHMS(item.schedStartSec)} — ${escapeHtml(item.title)}</div>`;
         }
         const isCurrent = item.id === appState.playback.activeCueId;
         return `
           <div class="p-4 rounded-xl border flex items-start justify-between gap-4 ${isCurrent ? 'bg-emerald-950/40 border-emerald-500' : 'bg-[#161618] border-[#2a2a30]'}">
             <div class="flex items-start gap-4 min-w-0">
               <div class="font-mono text-sm font-bold ${isCurrent ? 'text-emerald-400' : 'text-zinc-300'} tabular-nums shrink-0 mt-0.5">
-                ${secondsToHMS(item.effStartSec)}
+                ${secondsToHMS(item.schedStartSec)}
               </div>
               <div class="min-w-0">
                 <div class="text-base font-bold text-white">${escapeHtml(item.title)}</div>
@@ -4461,8 +4460,8 @@
         return;
       }
 
-      const startSec = cues[0].effStartSec;
-      const endSec = cues[cues.length - 1].effEndSec;
+      const startSec = cues[0].schedStartSec;
+      const endSec = cues[cues.length - 1].schedEndSec;
       const totalSpanMin = Math.max(15, Math.ceil((endSec - startSec) / 60) + 5);
       const totalWidthPx = Math.max(900, totalSpanMin * timelinePxPerMin);
 
@@ -4480,7 +4479,7 @@
       }
 
       const blocksHtml = cues.map(cue => {
-        const offsetMin = (cue.effStartSec - startSec) / 60;
+        const offsetMin = (cue.schedStartSec - startSec) / 60;
         const durMin = Math.max(1, cue.durationSec / 60);
         const leftPx = offsetMin * timelinePxPerMin;
         const widthPx = Math.max(36, durMin * timelinePxPerMin - 3);
@@ -4492,7 +4491,7 @@
             class="absolute top-14 h-28 rounded-xl p-3 cursor-pointer border transition-all overflow-hidden flex flex-col justify-between ${isCurrent ? 'ring-2 ring-white bg-[#1e1e22] border-emerald-400 z-10' : 'bg-[#18181c] border-[#2a2a30] hover:border-zinc-500'}"
             style="left: ${leftPx}px; width: ${widthPx}px; border-top: 4px solid ${colorHex};">
             <div>
-              <div class="font-mono text-[10px] text-zinc-400 truncate">#${escapeHtml(cue.cueNumber || '')} • ${secondsToHMS(cue.effStartSec).slice(0, 5)}</div>
+              <div class="font-mono text-[10px] text-zinc-400 truncate">#${escapeHtml(cue.cueNumber || '')} • ${secondsToHMS(cue.schedStartSec).slice(0, 5)}</div>
               <div class="text-xs font-bold text-white truncate mt-0.5">${escapeHtml(cue.title)}</div>
             </div>
             <div class="font-mono text-[11px] font-semibold text-zinc-300 tabular-nums">${formatDurationHHMMSS(cue.durationSec)}</div>
@@ -4707,43 +4706,47 @@
       const bsDelayStatus = document.getElementById('bs-delay-status');
       const clockOffsetPill = document.getElementById('clock-offset-pill');
 
+      const baseEndSec = cues.length > 0 ? cues[cues.length - 1].schedEndSec : timeStrToSeconds(appState.showStartTime);
+      const showEndSec = baseEndSec + (Number(appState.delayOffsetSec) || 0);
+      const showEndHMS = secondsToHMS(showEndSec);
+
       if (appState.delayOffsetSec > 0) {
         const dStr = `+${formatOffsetDuration(appState.delayOffsetSec)}`;
         offsetBadge.className = 'font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 tabular-nums';
-        offsetBadge.textContent = `DELAY ${dStr}`;
+        offsetBadge.textContent = `DELAY ${dStr} • END ${showEndHMS}`;
         delayBanner.classList.remove('hidden');
         delayBanner.className = 'px-3 py-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-xs font-extrabold text-center';
-        delayBanner.textContent = `RUNNING ${dStr} BEHIND SCHEDULE`;
+        delayBanner.textContent = `DELAY ${dStr} • EST. SELESAI ${showEndHMS}`;
         stageDelayPill.classList.remove('hidden');
         stageDelayPill.className = 'px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-500/40 font-mono text-sm font-extrabold text-amber-300';
-        stageDelayPill.textContent = `DELAY ${dStr}`;
+        stageDelayPill.textContent = `DELAY ${dStr} • END ${showEndHMS}`;
         bsDelayStatus.className = 'text-xs font-mono text-amber-400 mt-1';
-        bsDelayStatus.textContent = `Show running ${dStr} behind schedule`;
+        bsDelayStatus.textContent = `Show delay ${dStr} • Est. selesai ${showEndHMS}`;
         clockOffsetPill.className = 'mt-2 font-mono text-xs font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300';
-        clockOffsetPill.textContent = `DELAY ${dStr}`;
+        clockOffsetPill.textContent = `DELAY ${dStr} • END ${showEndHMS}`;
       } else if (appState.delayOffsetSec < 0) {
         const aStr = `-${formatOffsetDuration(appState.delayOffsetSec)}`;
         offsetBadge.className = 'font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 tabular-nums';
-        offsetBadge.textContent = `AHEAD ${aStr}`;
+        offsetBadge.textContent = `AHEAD ${aStr} • END ${showEndHMS}`;
         delayBanner.classList.remove('hidden');
         delayBanner.className = 'px-3 py-2 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 font-mono text-xs font-extrabold text-center';
-        delayBanner.textContent = `RUNNING ${aStr} AHEAD OF SCHEDULE`;
+        delayBanner.textContent = `AHEAD ${aStr} • EST. SELESAI ${showEndHMS}`;
         stageDelayPill.classList.remove('hidden');
         stageDelayPill.className = 'px-3 py-1.5 rounded-xl bg-sky-500/20 border border-sky-500/40 font-mono text-sm font-extrabold text-sky-300';
-        stageDelayPill.textContent = `AHEAD ${aStr}`;
+        stageDelayPill.textContent = `AHEAD ${aStr} • END ${showEndHMS}`;
         bsDelayStatus.className = 'text-xs font-mono text-sky-400 mt-1';
-        bsDelayStatus.textContent = `Show running ${aStr} ahead of schedule`;
+        bsDelayStatus.textContent = `Show ahead ${aStr} • Est. selesai ${showEndHMS}`;
         clockOffsetPill.className = 'mt-2 font-mono text-xs font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300';
-        clockOffsetPill.textContent = `AHEAD ${aStr}`;
+        clockOffsetPill.textContent = `AHEAD ${aStr} • END ${showEndHMS}`;
       } else {
         offsetBadge.className = 'font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 tabular-nums';
-        offsetBadge.textContent = 'ON TIME 00:00';
+        offsetBadge.textContent = `ON TIME 00:00 • END ${showEndHMS}`;
         delayBanner.classList.add('hidden');
         stageDelayPill.classList.add('hidden');
         bsDelayStatus.className = 'text-xs font-mono text-emerald-400 mt-1';
-        bsDelayStatus.textContent = 'Show running on schedule';
+        bsDelayStatus.textContent = `Show on schedule • Est. selesai ${showEndHMS}`;
         clockOffsetPill.className = 'mt-2 font-mono text-xs font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400';
-        clockOffsetPill.textContent = 'ON TIME';
+        clockOffsetPill.textContent = `ON TIME • END ${showEndHMS}`;
       }
 
       document.getElementById('mini-cue-badge').textContent = activeCue ? `CUE ${activeCue.cueNumber || ''}` : 'NO CUE';
@@ -4792,7 +4795,7 @@
       const opMonTitle = document.getElementById('op-stage-mon-title');
       if (opMonTitle) opMonTitle.textContent = activeCue ? activeCue.title : 'No Active Cue';
       const opMonTargetEnd = document.getElementById('op-stage-mon-target-end');
-      if (opMonTargetEnd) opMonTargetEnd.textContent = activeCue ? `END ${secondsToHMS(activeCue.effEndSec)}` : '';
+      if (opMonTargetEnd) opMonTargetEnd.textContent = activeCue ? `END ${secondsToHMS(activeCue.schedEndSec)}` : '';
       const opMonCd = document.getElementById('op-stage-mon-countdown');
       if (opMonCd) {
         opMonCd.textContent = formattedCountdown;
@@ -4806,14 +4809,14 @@
       const opMonNextTitle = document.getElementById('op-stage-mon-next-title');
       if (opMonNextTitle) opMonNextTitle.textContent = nextCueObj ? nextCueObj.title : 'End of Show';
       const opMonNextStart = document.getElementById('op-stage-mon-next-start');
-      if (opMonNextStart) opMonNextStart.textContent = nextCueObj ? secondsToHMS(nextCueObj.effStartSec) : '--:--:--';
+      if (opMonNextStart) opMonNextStart.textContent = nextCueObj ? secondsToHMS(nextCueObj.schedStartSec) : '--:--:--';
 
       const opListActiveRem = document.getElementById('op-list-active-rem');
       if (opListActiveRem) {
         opListActiveRem.textContent = formattedCountdown;
       }
       document.getElementById('op-now-status-pill').textContent = `${appState.playback.status.toUpperCase()} • CUE ${activeCue ? (activeCue.cueNumber || '') : '-'}`;
-      document.getElementById('op-now-times').textContent = activeCue ? `${secondsToHMS(activeCue.effStartSec)} → ${secondsToHMS(activeCue.effEndSec)}` : '--:--:--';
+      document.getElementById('op-now-times').textContent = activeCue ? `${secondsToHMS(activeCue.schedStartSec)} → ${secondsToHMS(activeCue.schedEndSec)}` : '--:--:--';
       document.getElementById('op-now-title').textContent = activeCue ? activeCue.title : 'No Active Cue';
       document.getElementById('op-now-subtitle').textContent = activeCue ? (activeCue.subtitle || '') : '';
       const opCd = document.getElementById('op-countdown');
@@ -4847,7 +4850,7 @@
         notesContainer.innerHTML = '';
       }
 
-      document.getElementById('op-next-start').textContent = nextCueObj ? `Starts ${secondsToHMS(nextCueObj.effStartSec)}` : 'End of Show';
+      document.getElementById('op-next-start').textContent = nextCueObj ? `Starts ${secondsToHMS(nextCueObj.schedStartSec)}` : 'End of Show';
       document.getElementById('op-next-title').textContent = nextCueObj ? nextCueObj.title : '—';
       document.getElementById('op-next-subtitle').textContent = nextCueObj ? (nextCueObj.subtitle || '') : '';
 
@@ -4860,7 +4863,7 @@
       stageBar.className = `h-full rounded-full transition-all duration-200 ${barFillColor}`;
       document.getElementById('stage-now-title').textContent = activeCue ? activeCue.title : 'Standby';
       document.getElementById('stage-now-subtitle').textContent = activeCue ? (activeCue.subtitle || '') : '';
-      document.getElementById('stage-next-time').textContent = nextCueObj ? secondsToHMS(nextCueObj.effStartSec) : '';
+      document.getElementById('stage-next-time').textContent = nextCueObj ? secondsToHMS(nextCueObj.schedStartSec) : '';
       document.getElementById('stage-next-title').textContent = nextCueObj ? nextCueObj.title : 'End of Show';
       document.getElementById('stage-next-subtitle').textContent = nextCueObj ? (nextCueObj.subtitle || '') : '';
 
@@ -4910,7 +4913,7 @@
       const clockCd = document.getElementById('clock-cue-countdown');
       clockCd.textContent = formattedCountdown;
       clockCd.className = `font-mono text-4xl font-extrabold tabular-nums mt-0.5 ${timerTextColor}`;
-      document.getElementById('clock-cue-end').textContent = activeCue ? secondsToHMS(activeCue.effEndSec) : '--:--:--';
+      document.getElementById('clock-cue-end').textContent = activeCue ? secondsToHMS(activeCue.schedEndSec) : '--:--:--';
       document.getElementById('clock-next-title').textContent = nextCueObj ? nextCueObj.title : 'End of Show';
 
       const msg = appState.stageMessage;
@@ -5037,7 +5040,7 @@
 
       const playhead = document.getElementById('timeline-playhead');
       if (playhead && cues.length > 0) {
-        const firstStartSec = cues[0].effStartSec;
+        const firstStartSec = cues[0].schedStartSec;
         const elapsedFromStartMin = (nowSecondsOfDay - firstStartSec) / 60;
         if (elapsedFromStartMin >= 0) {
           playhead.style.left = `${elapsedFromStartMin * timelinePxPerMin}px`;
