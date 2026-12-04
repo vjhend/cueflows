@@ -1609,14 +1609,14 @@
 
     async function fetchProUsersFromFirebase() {
       const fbUrl = getProAuthFirebaseUrl();
-      if (!fbUrl || !fbUrl.startsWith('https://')) return { ok: false, status: 0, users: null };
+      if (!fbUrl || !fbUrl.startsWith('https://')) return { ok: false, status: 0, users: null, err: 'URL kosong' };
       try {
-        const res = await fetch(`${fbUrl}/cueflow_pro_users.json?t=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) return { ok: false, status: res.status, users: null };
+        const res = await fetch(`${fbUrl}/cueflow_pro_users.json?t=${Date.now()}`);
+        if (!res.ok) return { ok: false, status: res.status, users: null, err: `HTTP ${res.status}` };
         const data = await res.json();
         const users = Array.isArray(data) ? data : (data && typeof data === 'object' ? Object.values(data) : []);
-        return { ok: true, status: res.status, users };
-      } catch (e) { return { ok: false, status: -1, users: null }; }
+        return { ok: true, status: res.status, users, err: '' };
+      } catch (e) { return { ok: false, status: -1, users: null, err: e?.message || 'Network/CORS error' }; }
     }
 
     function isTrialLocked() {
@@ -1872,7 +1872,7 @@
           if (!remote.ok && (remote.status === 401 || remote.status === 403)) {
             errEl.textContent = 'Gagal membaca database Firebase (Permission Denied). Cek Rules di Firebase Console.';
           } else if (!remote.ok && users.length === 0) {
-            errEl.textContent = 'Gagal terhubung ke database Firebase. Periksa koneksi internet perangkat.';
+            errEl.textContent = `Gagal terhubung ke database Firebase (${remote.err || 'koneksi/URL'}). Cek URL & Rules Firebase.`;
           } else {
             errEl.textContent = 'Username atau password salah, atau akun tidak aktif.';
           }
