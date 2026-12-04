@@ -1274,6 +1274,31 @@
             <input id="remote-join-room-input" type="text" placeholder="Enter Room ID (e.g. CF-1234)" class="flex-1 bg-[#101012] border border-[#2a2a30] rounded-lg px-3 py-1.5 font-mono text-xs text-white uppercase focus:outline-none focus:border-emerald-500" style="user-select: text;" />
             <button type="button" onclick="joinRemoteRoomFromInput()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0 transition">Connect</button>
           </div>
+          <div id="remote-receiver-controls" class="hidden mt-2 flex items-center justify-between gap-2 bg-[#101012] border border-sky-500/30 rounded-lg px-2.5 py-1.5 text-[11px]">
+            <span id="remote-receiver-status" class="font-mono text-sky-300 truncate">Receiver Mode</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="reconnectRemoteReceiver()" class="px-2 py-0.5 rounded bg-sky-600 hover:bg-sky-500 text-white font-bold text-[10px]">Reconnect</button>
+              <button type="button" onclick="exitReceiverModeToHost()" class="px-2 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-bold text-[10px]">Back to Host</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-2.5 border-t border-[#2a2a30]">
+          <button type="button" onclick="toggleTurnConfigBox()" class="w-full flex items-center justify-between text-[10px] font-mono text-zinc-400 hover:text-zinc-200 transition">
+            <span>4. TURN RELAY SERVER (OPSIONAL UNTUK JARINGAN KETAT / BEDA LOKASI)</span>
+            <span id="turn-status-pill" class="px-1.5 py-0.5 rounded bg-[#1e1e22] text-zinc-400">STUN ONLY</span>
+          </button>
+          <div id="turn-config-box" class="hidden mt-2 space-y-2 bg-[#101012] border border-[#2a2a30] rounded-xl p-2.5 text-xs">
+            <input id="turn-url-input" type="text" placeholder="turn:global.relay.metered.ca:80" class="w-full bg-[#161618] border border-[#2a2a30] rounded-lg px-2.5 py-1.5 font-mono text-[11px] text-white focus:outline-none focus:border-sky-500" style="user-select: text;" />
+            <div class="grid grid-cols-2 gap-1.5">
+              <input id="turn-user-input" type="text" placeholder="Username" class="bg-[#161618] border border-[#2a2a30] rounded-lg px-2.5 py-1.5 font-mono text-[11px] text-white focus:outline-none focus:border-sky-500" style="user-select: text;" />
+              <input id="turn-pass-input" type="password" placeholder="Credential / Password" class="bg-[#161618] border border-[#2a2a30] rounded-lg px-2.5 py-1.5 font-mono text-[11px] text-white focus:outline-none focus:border-sky-500" style="user-select: text;" />
+            </div>
+            <div class="flex justify-end gap-1.5">
+              <button type="button" onclick="clearTurnConfig()" class="px-2.5 py-1 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-400 text-[10px] font-bold">Reset</button>
+              <button type="button" onclick="saveTurnConfig()" class="px-3 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold">Save & Apply TURN</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1940,10 +1965,7 @@
         peerInstance = new Peer(peerId, {
           debug: 0,
           config: {
-            iceServers: [
-              { urls: 'stun:stun.l.google.com:19302' },
-              { urls: 'stun:stun1.l.google.com:19302' }
-            ]
+            iceServers: getIceServersConfig()
           }
         });
 
@@ -1964,6 +1986,7 @@
           hostConnections = hostConnections.filter(c => c.peer !== conn.peer);
           hostConnections.push(conn);
           updateRemoteClientCount();
+      updateTurnUI();
 
           const sendInitialState = () => {
             try {
@@ -2017,36 +2040,169 @@
       }
     }
 
+    const TURN_STORAGE_KEY = 'cueflow_turn_config_v1';
+    let lastJoinedRoomCode = '';
+    let receiverConnectTimeout = null;
+
+    function getTurnConfig() {
+      try {
+        const raw = localStorage.getItem(TURN_STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (_) {}
+      return { url: '', username: '', credential: '' };
+    }
+
+    function getIceServersConfig() {
+      const list = [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' }
+      ];
+      const turn = getTurnConfig();
+      if (turn && turn.url && turn.url.trim()) {
+        const entry = { urls: turn.url.trim() };
+        if (turn.username) entry.username = turn.username.trim();
+        if (turn.credential) entry.credential = turn.credential;
+        list.push(entry);
+      }
+      return list;
+    }
+
+    function updateTurnUI() {
+      const turn = getTurnConfig();
+      const hasTurn = !!(turn && turn.url && turn.url.trim());
+      const pill = document.getElementById('turn-status-pill');
+      if (pill) {
+        pill.textContent = hasTurn ? 'STUN + TURN' : 'STUN ONLY';
+        pill.className = hasTurn
+          ? 'px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold'
+          : 'px-1.5 py-0.5 rounded bg-[#1e1e22] text-zinc-400';
+      }
+      const uEl = document.getElementById('turn-url-input');
+      const usrEl = document.getElementById('turn-user-input');
+      const pEl = document.getElementById('turn-pass-input');
+      if (uEl && !uEl.value && turn.url) uEl.value = turn.url;
+      if (usrEl && !usrEl.value && turn.username) usrEl.value = turn.username;
+      if (pEl && !pEl.value && turn.credential) pEl.value = turn.credential;
+    }
+
+    function toggleTurnConfigBox() {
+      const box = document.getElementById('turn-config-box');
+      if (!box) return;
+      box.classList.toggle('hidden');
+      updateTurnUI();
+    }
+
+    function saveTurnConfig() {
+      const url = (document.getElementById('turn-url-input')?.value || '').trim();
+      const username = (document.getElementById('turn-user-input')?.value || '').trim();
+      const credential = document.getElementById('turn-pass-input')?.value || '';
+      try { localStorage.setItem(TURN_STORAGE_KEY, JSON.stringify({ url, username, credential })); } catch (_) {}
+      updateTurnUI();
+      if (peerInstance && !peerInstance.destroyed) {
+        peerInstance.destroy();
+        peerInstance = null;
+      }
+      if (isRemoteReceiver && lastJoinedRoomCode) {
+        connectAsRemoteReceiver(lastJoinedRoomCode, currentView);
+      } else {
+        initPeerHost();
+      }
+      showToast(url ? 'TURN server disimpan & koneksi diperbarui.' : 'Kembali ke STUN default.', 'emerald');
+    }
+
+    function clearTurnConfig() {
+      try { localStorage.removeItem(TURN_STORAGE_KEY); } catch (_) {}
+      ['turn-url-input', 'turn-user-input', 'turn-pass-input'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      saveTurnConfig();
+    }
+
+    function setReceiverStatusUI(text, isError = false) {
+      const badgeLabel = document.getElementById('remote-sync-badge-label');
+      if (badgeLabel) badgeLabel.textContent = text;
+      const ctrl = document.getElementById('remote-receiver-controls');
+      const st = document.getElementById('remote-receiver-status');
+      if (ctrl) ctrl.classList.toggle('hidden', !isRemoteReceiver);
+      if (st) {
+        st.textContent = text;
+        st.className = isError ? 'font-mono text-rose-400 truncate' : 'font-mono text-sky-300 truncate';
+      }
+    }
+
+    function reconnectRemoteReceiver() {
+      if (lastJoinedRoomCode) {
+        connectAsRemoteReceiver(lastJoinedRoomCode, currentView);
+      }
+    }
+
+    function exitReceiverModeToHost() {
+      isRemoteReceiver = false;
+      lastJoinedRoomCode = '';
+      if (receiverConnectTimeout) clearTimeout(receiverConnectTimeout);
+      if (remoteSyncInterval) clearInterval(remoteSyncInterval);
+      if (peerInstance && !peerInstance.destroyed) {
+        peerInstance.destroy();
+        peerInstance = null;
+      }
+      setReceiverStatusUI(`Sync: ${myRoomCode}`, false);
+      initPeerHost();
+      showToast('Kembali ke mode Host.', 'zinc');
+    }
+
     function connectAsRemoteReceiver(roomCode, targetView = null) {
       if (typeof Peer === 'undefined' || !canUseWebSockets()) {
-        showToast('WebSocket P2P restricted in sandbox. Use local tab sync.', 'amber');
+        showToast('WebSocket P2P dibatasi di sandbox. Gunakan hosting HTTPS.', 'amber');
         return;
       }
       let cleanCode = String(roomCode || '').trim().toUpperCase();
       if (!cleanCode) return;
       if (/^\d{4}$/.test(cleanCode)) cleanCode = 'CF-' + cleanCode;
 
+      lastJoinedRoomCode = cleanCode;
       isRemoteReceiver = true;
       if (remoteHeartbeatInterval) clearInterval(remoteHeartbeatInterval);
+      if (receiverConnectTimeout) clearTimeout(receiverConnectTimeout);
       if (peerInstance && !peerInstance.destroyed) {
         peerInstance.destroy();
         peerInstance = null;
       }
 
       if (targetView) switchView(targetView);
-
-      const badgeLabel = document.getElementById('remote-sync-badge-label');
-      if (badgeLabel) badgeLabel.textContent = `Connecting ${cleanCode}...`;
+      setReceiverStatusUI(`Connecting ${cleanCode}...`, false);
 
       try {
-        peerInstance = new Peer(undefined, { debug: 0 });
+        peerInstance = new Peer(undefined, {
+          debug: 0,
+          config: { iceServers: getIceServersConfig() }
+        });
+
+        receiverConnectTimeout = setTimeout(() => {
+          if (!clientConnection || !clientConnection.open) {
+            setReceiverStatusUI(`Timeout: ${cleanCode}`, true);
+            showToast(`Gagal konek ke ${cleanCode}. Cek apakah Host online atau pakai TURN server untuk beda jaringan.`, 'red');
+          }
+        }, 12000);
+
+        peerInstance.on('error', (err) => {
+          if (receiverConnectTimeout) clearTimeout(receiverConnectTimeout);
+          const msg = err?.type === 'peer-unavailable'
+            ? `Room ${cleanCode} tidak ditemukan / Host offline.`
+            : `Error WebRTC (${err?.type || 'network'}). Coba Reconnect atau tambah TURN.`;
+          setReceiverStatusUI(`Failed: ${cleanCode}`, true);
+          showToast(msg, 'red');
+        });
+
         peerInstance.on('open', () => {
           const hostPeerId = `cueflow-live-${cleanCode.toLowerCase()}`;
           clientConnection = peerInstance.connect(hostPeerId, { reliable: true });
 
           clientConnection.on('open', () => {
-            if (badgeLabel) badgeLabel.textContent = `Live: ${cleanCode}`;
-            showToast(`Connected to Room ${cleanCode}!`, 'emerald');
+            if (receiverConnectTimeout) clearTimeout(receiverConnectTimeout);
+            setReceiverStatusUI(`Live: ${cleanCode}`, false);
+            showToast(`Terhubung ke Room ${cleanCode}!`, 'emerald');
             try { clientConnection.send({ type: 'REQUEST_FULL_STATE' }); } catch (_) {}
 
             const pingHostClock = () => {
@@ -2057,6 +2213,24 @@
             pingHostClock();
             if (remoteSyncInterval) clearInterval(remoteSyncInterval);
             remoteSyncInterval = setInterval(pingHostClock, 2500);
+          });
+
+          if (clientConnection.peerConnection) {
+            clientConnection.peerConnection.addEventListener('iceconnectionstatechange', () => {
+              const iceState = clientConnection?.peerConnection?.iceConnectionState;
+              if (iceState === 'failed') {
+                setReceiverStatusUI(`NAT Blocked: ${cleanCode}`, true);
+                showToast('Koneksi P2P terblokir NAT/Firewall — tambahkan TURN Server di menu Share Link.', 'amber');
+              }
+            });
+          }
+
+          clientConnection.on('close', () => {
+            setReceiverStatusUI(`Disconnected: ${cleanCode}`, true);
+          });
+
+          clientConnection.on('error', () => {
+            setReceiverStatusUI(`Conn Error: ${cleanCode}`, true);
           });
 
           clientConnection.on('data', (data) => {
@@ -2078,7 +2252,9 @@
             }
           });
         });
-      } catch (_) {}
+      } catch (_) {
+        setReceiverStatusUI(`Error: ${cleanCode}`, true);
+      }
     }
 
     function copyTextFallback(text, successMsg = 'Copied!') {
