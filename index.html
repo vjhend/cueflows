@@ -3414,26 +3414,27 @@
       const sheetData = [
         ['SHOW TITLE', appState.showTitle, '', 'START TIME', appState.showStartTime, '', 'TOTAL RUNTIME', secondsToHMS(totalDurationSec)],
         [],
-        ['Cue #', 'Type', 'Start', 'Duration', 'End', 'Segment Title', 'Presenter / Subtitle', 'Audio', 'Lighting', 'Video / LED', 'Stage', 'Public', 'Status']
+        ['Cue #', 'Type', 'Start', 'End', 'Dur', 'Tag', 'Segment Title', 'Presenter / Subtitle', 'Video / LED', 'Audio', 'Lighting', 'Stage', 'Public', 'Status']
       ];
 
       computed.forEach(item => {
         if (item.type === 'group') {
-          sheetData.push(['', 'GROUP', '', '', '', item.title, '', '', '', '', '', '', '']);
+          sheetData.push(['', 'GROUP', '', '', '', '', item.title, '', '', '', '', '', '', '']);
         } else if (item.type === 'milestone') {
-          sheetData.push(['', 'MILESTONE', secondsToHMS(item.schedStartSec), '', '', item.title, '', '', '', '', '', '', '']);
+          sheetData.push(['', 'MILESTONE', secondsToHMS(item.schedStartSec), '', '', '', item.title, '', '', '', '', '', '', '']);
         } else {
           sheetData.push([
             item.cueNumber || '',
             'CUE',
             secondsToHMS(item.schedStartSec),
-            formatDurationHHMMSS(item.durationSec),
             secondsToHMS(item.schedEndSec),
+            formatDurationHHMMSS(item.durationSec),
+            item.color || 'emerald',
             item.title || '',
             item.subtitle || '',
+            item.notes?.video || '',
             item.notes?.audio || '',
             item.notes?.lighting || '',
-            item.notes?.video || '',
             item.notes?.stage || '',
             item.isPublic ? 'YES' : 'NO',
             item.skip ? 'SKIPPED' : 'ACTIVE'
@@ -3444,7 +3445,7 @@
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.aoa_to_sheet(sheetData);
       ws['!cols'] = [
-        { wch: 8 }, { wch: 11 }, { wch: 11 }, { wch: 11 }, { wch: 11 },
+        { wch: 8 }, { wch: 11 }, { wch: 11 }, { wch: 11 }, { wch: 11 }, { wch: 10 },
         { wch: 34 }, { wch: 28 }, { wch: 30 }, { wch: 30 }, { wch: 30 },
         { wch: 30 }, { wch: 8 }, { wch: 10 }
       ];
@@ -3586,23 +3587,26 @@
 
     function exportRundownCSV() {
       const { computed } = computeSchedule();
-      const headers = ['Cue #', 'Type', 'Start', 'Duration', 'End', 'Title', 'Subtitle', 'Audio', 'Lighting', 'Video/LED', 'Stage'];
+      const headers = ['Cue #', 'Type', 'Start', 'End', 'Dur', 'Tag', 'Segment Title', 'Presenter / Subtitle', 'Video / LED', 'Audio', 'Lighting', 'Stage', 'Public', 'Status'];
       const rows = computed.map(item => {
         if (item.type !== 'cue') {
-          return ['', item.type.toUpperCase(), secondsToHMS(item.schedStartSec), '', '', `"${item.title.replace(/"/g, '""')}"`, '', '', '', '', ''];
+          return ['', item.type.toUpperCase(), secondsToHMS(item.schedStartSec), '', '', '', `"${item.title.replace(/"/g, '""')}"`, '', '', '', '', '', '', ''];
         }
         return [
           `"${item.cueNumber || ''}"`,
           'CUE',
           secondsToHMS(item.schedStartSec),
-          formatDurationHHMMSS(item.durationSec),
           secondsToHMS(item.schedEndSec),
+          formatDurationHHMMSS(item.durationSec),
+          `"${item.color || 'emerald'}"`,
           `"${(item.title || '').replace(/"/g, '""')}"`,
           `"${(item.subtitle || '').replace(/"/g, '""')}"`,
+          `"${(item.notes?.video || '').replace(/"/g, '""')}"`,
           `"${(item.notes?.audio || '').replace(/"/g, '""')}"`,
           `"${(item.notes?.lighting || '').replace(/"/g, '""')}"`,
-          `"${(item.notes?.video || '').replace(/"/g, '""')}"`,
-          `"${(item.notes?.stage || '').replace(/"/g, '""')}"`
+          `"${(item.notes?.stage || '').replace(/"/g, '""')}"`,
+          item.isPublic ? 'YES' : 'NO',
+          item.skip ? 'SKIPPED' : 'ACTIVE'
         ];
       });
       const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
@@ -3638,15 +3642,45 @@
             const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
             const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
 
-            let headerIdx = rows.findIndex(r => Array.isArray(r) && (String(r[0]).toLowerCase().includes('cue') || String(r[1]).toLowerCase() === 'type'));
+            let headerIdx = rows.findIndex(r => Array.isArray(r) && (String(r[0] || '').toLowerCase().includes('cue') || String(r[1] || '').toLowerCase() === 'type'));
             if (headerIdx === -1) headerIdx = 0;
 
+            const hdrRow = (rows[headerIdx] || []).map(h => String(h || '').trim().toLowerCase());
+            const findCol = (keywords, fallbackIdx) => {
+              const idx = hdrRow.findIndex(h => keywords.some(k => h === k || h.includes(k)));
+              return idx !== -1 ? idx : fallbackIdx;
+            };
+
+            const colCue = findCol(['cue #', 'cue'], 0);
+            const colType = findCol(['type'], 1);
+            const colDur = findCol(['dur', 'duration'], 4);
+            const colTag = findCol(['tag', 'color'], 5);
+            const colTitle = findCol(['segment title', 'title', 'segment'], 6);
+            const colSub = findCol(['presenter', 'subtitle'], 7);
+            const colVideo = findCol(['video', 'led'], 8);
+            const colAudio = findCol(['audio'], 9);
+            const colLight = findCol(['lighting', 'light'], 10);
+            const colStage = findCol(['stage'], 11);
+            const colPub = findCol(['public'], 12);
+            const colStatus = findCol(['status'], 13);
+
+            // Also read SHOW TITLE & START TIME metadata if present in top rows
+            for (let m = 0; m < headerIdx; m++) {
+              const mr = rows[m] || [];
+              mr.forEach((cell, cIdx) => {
+                const label = String(cell || '').trim().toUpperCase();
+                if (label === 'SHOW TITLE' && mr[cIdx + 1]) appState.showTitle = String(mr[cIdx + 1]).trim();
+                if (label === 'START TIME' && mr[cIdx + 1]) appState.showStartTime = normalizeStartTimeInput(String(mr[cIdx + 1]));
+              });
+            }
+
+            const validColors = new Set(TAG_COLORS.map(c => c.id));
             const importedItems = [];
             for (let i = headerIdx + 1; i < rows.length; i++) {
               const r = rows[i];
               if (!r || r.length === 0) continue;
-              const typeCol = String(r[1] || 'CUE').trim().toUpperCase();
-              const titleCol = String(r[5] || '').trim();
+              const typeCol = String(r[colType] || 'CUE').trim().toUpperCase();
+              const titleCol = String(r[colTitle] || '').trim();
               if (!titleCol) continue;
 
               if (typeCol === 'GROUP') {
@@ -3654,22 +3688,23 @@
               } else if (typeCol === 'MILESTONE') {
                 importedItems.push({ id: `ms-imp-${Date.now()}-${i}`, type: 'milestone', title: titleCol });
               } else {
+                const rawTag = String(r[colTag] || 'emerald').trim().toLowerCase();
                 importedItems.push({
                   id: `cue-imp-${Date.now()}-${i}`,
                   type: 'cue',
-                  cueNumber: String(r[0] || importedItems.filter(x => x.type === 'cue').length + 1),
+                  cueNumber: String(r[colCue] || importedItems.filter(x => x.type === 'cue').length + 1),
                   title: titleCol,
-                  subtitle: String(r[6] || ''),
-                  durationSec: parseDurationInput(String(r[3] || '00:05:00')),
-                  color: 'emerald',
+                  subtitle: String(r[colSub] || ''),
+                  durationSec: parseDurationInput(String(r[colDur] || '00:05:00')),
+                  color: validColors.has(rawTag) ? rawTag : 'emerald',
                   notes: {
-                    audio: String(r[7] || ''),
-                    lighting: String(r[8] || ''),
-                    video: String(r[9] || ''),
-                    stage: String(r[10] || '')
+                    video: String(r[colVideo] || ''),
+                    audio: String(r[colAudio] || ''),
+                    lighting: String(r[colLight] || ''),
+                    stage: String(r[colStage] || '')
                   },
-                  isPublic: String(r[11] || 'YES').toUpperCase() !== 'NO',
-                  skip: String(r[12] || 'ACTIVE').toUpperCase() === 'SKIPPED'
+                  isPublic: String(r[colPub] || 'YES').toUpperCase() !== 'NO',
+                  skip: String(r[colStatus] || 'ACTIVE').toUpperCase() === 'SKIPPED'
                 });
               }
             }
