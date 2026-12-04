@@ -1619,15 +1619,36 @@
     }
 
     async function fetchProUsersFromFirebase() {
-      const fbUrl = getProAuthFirebaseUrl();
-      if (!fbUrl || !fbUrl.startsWith('https://')) return { ok: false, status: 0, users: null, err: 'URL kosong' };
-      try {
-        const res = await fetch(`${fbUrl}/cueflow_pro_users.json?t=${Date.now()}`);
-        if (!res.ok) return { ok: false, status: res.status, users: null, err: `HTTP ${res.status}` };
-        const data = await res.json();
-        const users = Array.isArray(data) ? data : (data && typeof data === 'object' ? Object.values(data) : []);
-        return { ok: true, status: res.status, users, err: '' };
-      } catch (e) { return { ok: false, status: -1, users: null, err: `${e?.message || 'Network/CORS error'} [${fbUrl}]` }; }
+      const primaryUrl = getProAuthFirebaseUrl();
+      const urlsToTry = [primaryUrl];
+      if (primaryUrl !== DEFAULT_FIREBASE_DB_URL) {
+        urlsToTry.push(DEFAULT_FIREBASE_DB_URL);
+      }
+      if (!urlsToTry.includes('https://vjhend-default-rtdb.firebaseio.com')) {
+        urlsToTry.push('https://vjhend-default-rtdb.firebaseio.com');
+      }
+      let lastResult = { ok: false, status: 0, users: null, err: 'URL kosong' };
+      for (const fbUrl of urlsToTry) {
+        if (!fbUrl || !fbUrl.startsWith('https://')) continue;
+        try {
+          const res = await fetch(`${fbUrl}/cueflow_pro_users.json?t=${Date.now()}`);
+          if (!res.ok) {
+            lastResult = { ok: false, status: res.status, users: null, err: `HTTP ${res.status} (${fbUrl})` };
+            if (res.status === 404) continue;
+            return lastResult;
+          }
+          const data = await res.json();
+          const users = Array.isArray(data) ? data : (data && typeof data === 'object' ? Object.values(data) : []);
+          if (fbUrl !== primaryUrl && appState) {
+            appState.firebaseDbUrl = fbUrl;
+            saveAndBroadcast(false);
+          }
+          return { ok: true, status: res.status, users, err: '' };
+        } catch (e) {
+          lastResult = { ok: false, status: -1, users: null, err: `${e?.message || 'Network/CORS error'} [${fbUrl}]` };
+        }
+      }
+      return lastResult;
     }
 
     function isTrialLocked() {
