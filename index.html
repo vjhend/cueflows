@@ -266,6 +266,58 @@
         <button onclick="resetToStartTimeAnchor()" title="Reset Delay Offset & Recalculate Rundown from Start Time" class="px-1.5 py-0.5 rounded bg-[#1e1e22] hover:bg-emerald-500/20 text-emerald-300 font-mono text-[11px] font-bold">0 / ANCHOR</button>
       </div>
 
+      <!-- Active Timer Speed Boost (+10% to +100% per second) -->
+      <div class="relative flex items-center">
+        <button id="btn-time-travel" type="button" onclick="toggleTimeTravelPanel()" title="Percepat timer cue yang sedang aktif (+10% s/d +100% per detik)"
+          class="px-2.5 py-1.5 rounded-lg bg-[#101012] hover:bg-[#1e1e22] border border-[#2a2a30] text-zinc-300 text-xs font-mono font-bold flex items-center gap-1.5 transition">
+          <i data-lucide="fast-forward" class="w-3.5 h-3.5 text-violet-400"></i>
+          <span id="tt-header-badge">+0%</span>
+        </button>
+
+        <!-- Active Timer Speed Popover Panel -->
+        <div id="time-travel-panel" class="hidden absolute right-0 top-full mt-2 w-72 bg-[#161618] border border-violet-500/40 rounded-2xl p-3.5 shadow-2xl z-[9600] flex flex-col gap-3">
+          <div class="flex items-center justify-between border-b border-[#2a2a30] pb-2">
+            <div class="flex items-center gap-1.5">
+              <i data-lucide="fast-forward" class="w-4 h-4 text-violet-400"></i>
+              <span class="text-xs font-extrabold text-white">Timer Speed (Active Cue)</span>
+            </div>
+            <button type="button" onclick="setTimerBoostPct(0)" class="px-2 py-0.5 rounded bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 font-mono text-[10px] font-bold transition">
+              NORMAL (0%)
+            </button>
+          </div>
+
+          <div class="bg-[#101012] border border-[#2a2a30] rounded-xl p-2.5 flex items-center justify-between">
+            <div>
+              <div class="text-[9px] font-mono text-zinc-500 uppercase">Percepatan Timer</div>
+              <div id="tt-speed-label" class="font-mono text-base font-extrabold text-violet-300 tabular-nums">+0% (1.00x)</div>
+            </div>
+            <div class="text-right text-[10px] font-mono text-zinc-400">
+              <div>1 dtk nyata =</div>
+              <div id="tt-rate-desc" class="text-white font-bold">1.00 dtk timer</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between text-[10px] font-mono text-zinc-400 mb-1.5">
+              <span>PILIH KECEPATAN (10% – 100%)</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 mb-2.5">
+              <button type="button" data-tt-boost="0" onclick="setTimerBoostPct(0)" class="tt-speed-btn py-1 rounded bg-violet-600 text-white font-mono text-[11px] font-bold">0% (1x)</button>
+              <button type="button" data-tt-boost="10" onclick="setTimerBoostPct(10)" class="tt-speed-btn py-1 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px] font-bold">+10%</button>
+              <button type="button" data-tt-boost="25" onclick="setTimerBoostPct(25)" class="tt-speed-btn py-1 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px] font-bold">+25%</button>
+              <button type="button" data-tt-boost="50" onclick="setTimerBoostPct(50)" class="tt-speed-btn py-1 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px] font-bold">+50%</button>
+              <button type="button" data-tt-boost="75" onclick="setTimerBoostPct(75)" class="tt-speed-btn py-1 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px] font-bold">+75%</button>
+              <button type="button" data-tt-boost="100" onclick="setTimerBoostPct(100)" class="tt-speed-btn py-1 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px] font-bold">+100%</button>
+            </div>
+            <input id="tt-boost-slider" type="range" min="0" max="100" step="10" value="0" oninput="setTimerBoostPct(Number(this.value))"
+              class="w-full accent-violet-500 cursor-pointer" />
+            <div class="flex justify-between text-[9px] font-mono text-zinc-500 mt-0.5">
+              <span>0%</span><span>20%</span><span>40%</span><span>60%</span><span>80%</span><span>100%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Language Selector (ID / EN) & Font Family Selector -->
       <div class="flex items-center gap-1 bg-[#101012] border border-[#2a2a30] px-1.5 py-1 rounded-lg">
         <button type="button" id="btn-lang-en" onclick="setLanguage('en')" class="px-1.5 py-0.5 rounded font-mono text-[10px] font-extrabold bg-emerald-600 text-white transition">EN</button>
@@ -1208,7 +1260,8 @@
           status: 'stopped',
           activeCueId: 'cue-102',
           cueStartTimestamp: null,
-          pausedElapsedSec: 0
+          pausedElapsedSec: 0,
+          timerBoostPct: 0
         },
         stageMessage: {
           text: '',
@@ -1377,6 +1430,7 @@
             if (typeof parsed.autoDelaySync !== 'boolean') parsed.autoDelaySync = false;
             if (!parsed.language) parsed.language = 'en';
             if (!parsed.fontFamily) parsed.fontFamily = 'Plus Jakarta Sans';
+            if (parsed.playback && typeof parsed.playback.timerBoostPct !== 'number') parsed.playback.timerBoostPct = 0;
             if (!parsed.sponsorBanner) {
               parsed.sponsorBanner = {
                 visible: false,
@@ -1421,6 +1475,69 @@
 
     function getSyncedNowMs() {
       return isRemoteReceiver ? (Date.now() + remoteClockSkewMs) : Date.now();
+    }
+
+    function getActiveCueElapsedSec(nowMs) {
+      const pb = appState.playback || {};
+      const mult = 1 + ((Number(pb.timerBoostPct) || 0) / 100);
+      if (pb.status === 'running' && pb.cueStartTimestamp) {
+        return Math.max(0, (Number(pb.pausedElapsedSec) || 0) + ((nowMs - pb.cueStartTimestamp) / 1000) * mult);
+      }
+      if (pb.status === 'paused') {
+        return Math.max(0, Number(pb.pausedElapsedSec) || 0);
+      }
+      return 0;
+    }
+
+    function toggleTimeTravelPanel() {
+      const panel = document.getElementById('time-travel-panel');
+      if (!panel) return;
+      panel.classList.toggle('hidden');
+      updateTimeTravelUI();
+    }
+
+    function setTimerBoostPct(pct) {
+      const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+      const nowMs = getSyncedNowMs();
+      if (appState.playback.status === 'running' && appState.playback.cueStartTimestamp) {
+        appState.playback.pausedElapsedSec = getActiveCueElapsedSec(nowMs);
+        appState.playback.cueStartTimestamp = nowMs;
+      }
+      appState.playback.timerBoostPct = clamped;
+      saveAndBroadcast(true);
+      updateTimeTravelUI();
+    }
+
+    function updateTimeTravelUI() {
+      const pct = Math.max(0, Math.min(100, Number(appState.playback?.timerBoostPct) || 0));
+      const mult = (1 + pct / 100).toFixed(2);
+      const isActive = pct > 0;
+
+      const btn = document.getElementById('btn-time-travel');
+      const badge = document.getElementById('tt-header-badge');
+      if (btn && badge) {
+        if (isActive) {
+          btn.className = 'px-2.5 py-1.5 rounded-lg bg-violet-600/25 hover:bg-violet-600/35 border border-violet-500/50 text-violet-200 text-xs font-mono font-bold flex items-center gap-1.5 transition';
+          badge.textContent = `+${pct}%`;
+        } else {
+          btn.className = 'px-2.5 py-1.5 rounded-lg bg-[#101012] hover:bg-[#1e1e22] border border-[#2a2a30] text-zinc-300 text-xs font-mono font-bold flex items-center gap-1.5 transition';
+          badge.textContent = '+0%';
+        }
+      }
+
+      const speedLbl = document.getElementById('tt-speed-label');
+      if (speedLbl) speedLbl.textContent = `+${pct}% (${mult}x)`;
+      const rateDesc = document.getElementById('tt-rate-desc');
+      if (rateDesc) rateDesc.textContent = `${mult} dtk timer`;
+      const slider = document.getElementById('tt-boost-slider');
+      if (slider && Number(slider.value) !== pct) slider.value = String(pct);
+
+      document.querySelectorAll('.tt-speed-btn').forEach(b => {
+        const bVal = Number(b.getAttribute('data-tt-boost'));
+        b.className = bVal === pct
+          ? 'tt-speed-btn py-1 rounded bg-violet-600 text-white font-mono text-[11px] font-bold'
+          : 'tt-speed-btn py-1 rounded bg-[#1e1e22] hover:bg-[#27272c] text-zinc-300 font-mono text-[11px] font-bold';
+      });
     }
 
     function saveAndBroadcast(rebuildDOM = false) {
@@ -2154,13 +2271,12 @@
 
       const nowMs = getSyncedNowMs();
       if (appState.playback.status === 'running') {
-        const elapsed = (nowMs - (appState.playback.cueStartTimestamp || nowMs)) / 1000;
-        appState.playback.pausedElapsedSec = Math.max(0, elapsed);
+        appState.playback.pausedElapsedSec = getActiveCueElapsedSec(nowMs);
         appState.playback.status = 'paused';
         appState.playback.cueStartTimestamp = null;
       } else if (appState.playback.status === 'paused') {
         appState.playback.status = 'running';
-        appState.playback.cueStartTimestamp = nowMs - (appState.playback.pausedElapsedSec * 1000);
+        appState.playback.cueStartTimestamp = nowMs;
       } else {
         syncDelayOffsetToWallClock(appState.playback.activeCueId, nowMs);
         appState.playback.status = 'running';
@@ -3553,6 +3669,7 @@
       renderBackstageSchedule(computed);
       renderTimelineBlocks(computed);
       renderQuickTemplatesButtons();
+      updateTimeTravelUI();
       renderSponsorPresetsButtons();
 
       if (window.lucide) lucide.createIcons();
@@ -3990,7 +4107,7 @@
 
       if (activeCue) {
         if (appState.playback.status === 'running' && appState.playback.cueStartTimestamp) {
-          elapsedSec = Math.max(0, (syncedNowMs - appState.playback.cueStartTimestamp) / 1000);
+          elapsedSec = getActiveCueElapsedSec(syncedNowMs);
           remainingSec = activeCue.durationSec - elapsedSec;
         } else if (appState.playback.status === 'paused') {
           elapsedSec = appState.playback.pausedElapsedSec;
