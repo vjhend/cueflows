@@ -2789,6 +2789,73 @@
       showToast('Tanda edit dari Share Link dibersihkan.', 'emerald');
     }
 
+    let activeDiffTarget = null;
+    const DIFF_FIELD_LABELS = {
+      cueNumber: 'Cue #',
+      anchorStartTime: 'Start Time (Lock)',
+      endTime: 'End Time',
+      durationSec: 'Duration',
+      title: 'Judul',
+      subtitle: 'Presenter / Subtitle',
+      'notes.video': 'Video / LED',
+      'notes.audio': 'Audio',
+      'notes.lighting': 'Lighting',
+      'notes.stage': 'Stage'
+    };
+
+    function openRemoteDiffModal(itemId, fieldKey) {
+      const item = appState.items.find(i => i.id === itemId);
+      const editInfo = appState.remoteEditedIds?.[itemId];
+      const fieldInfo = editInfo?.fields?.[fieldKey];
+      const modal = document.getElementById('remote-diff-modal');
+      if (!modal || !item || !fieldInfo) return;
+
+      activeDiffTarget = { itemId, fieldKey };
+      const titleEl = document.getElementById('remote-diff-modal-title');
+      const metaEl = document.getElementById('remote-diff-modal-meta');
+      const afterEl = document.getElementById('remote-diff-modal-after');
+      const beforeEl = document.getElementById('remote-diff-modal-before');
+
+      const fLabel = DIFF_FIELD_LABELS[fieldKey] || fieldKey;
+      const tStr = fieldInfo.at ? new Date(fieldInfo.at).toLocaleTimeString('id-ID', { hour12: false }) : '';
+      const rowLabel = item.type === 'cue' ? `Cue ${item.cueNumber || ''}` : (item.type === 'milestone' ? 'NOTE' : (item.anchorStartTime ? 'RUNDOWN' : 'SEQ'));
+
+      if (titleEl) titleEl.textContent = `${rowLabel} • ${fLabel}`;
+      if (metaEl) metaEl.textContent = `${item.title || '—'}${tStr ? ' • Diedit pukul ' + tStr : ''}`;
+      if (afterEl) afterEl.innerHTML = renderWordDiffHtml(fieldInfo.before, fieldInfo.after) || escapeHtml(fieldInfo.after || '');
+      if (beforeEl) beforeEl.textContent = fieldInfo.before || '(kosong)';
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeRemoteDiffModal() {
+      const modal = document.getElementById('remote-diff-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      activeDiffTarget = null;
+    }
+
+    function clearSingleRemoteEditField() {
+      if (!activeDiffTarget) return;
+      const { itemId, fieldKey } = activeDiffTarget;
+      const rowEntry = appState.remoteEditedIds?.[itemId];
+      if (rowEntry?.fields) {
+        delete rowEntry.fields[fieldKey];
+        if (Object.keys(rowEntry.fields).length === 0) {
+          delete appState.remoteEditedIds[itemId];
+        }
+      }
+      if (appState.remoteEditedIds && Object.keys(appState.remoteEditedIds).length === 0) {
+        delete appState.remoteEditedIds;
+        delete appState.lastEditMeta;
+      }
+      closeRemoteDiffModal();
+      saveAndBroadcast(true);
+      showToast('Tanda DIEDIT pada kolom ini dibersihkan.', 'emerald');
+    }
+
     function renderRemoteEditBanner() {
       const banner = document.getElementById('remote-edit-alert-banner');
       const txtEl = document.getElementById('remote-edit-alert-text');
@@ -6786,9 +6853,13 @@
           const info = editInfo && editInfo.fields ? editInfo.fields[k] : null;
           if (!info || typeof info !== 'object' || info.before === undefined || info.after === undefined) return '';
           if (String(info.before) === String(info.after)) return '';
-          const diffHtml = renderWordDiffHtml(info.before, info.after);
-          if (!diffHtml) return '';
-          return `<div class="remote-diff-strip mt-1 px-1.5 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/35 text-[10px] leading-snug text-zinc-400 whitespace-pre-wrap break-words font-sans" title="Hanya bagian berwarna cyan yang berubah / ditambahkan">${diffHtml}</div>`;
+          const tStr = info.at ? new Date(info.at).toLocaleTimeString('id-ID', { hour12: false }) : '';
+          return `<button type="button" onmousedown="event.preventDefault()" onclick="openRemoteDiffModal('${item.id}', '${k}')"
+            title="Klik untuk melihat bagian yang diedit (${tStr})"
+            class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/50 text-cyan-200 font-mono text-[9px] font-extrabold uppercase tracking-wider transition cursor-pointer">
+            <span>DIEDIT</span>
+            ${tStr ? `<span class="text-cyan-300/80 font-normal">${tStr}</span>` : ''}
+          </button>`;
         };
         const editedBadgeHtml = editInfo
           ? `<span title="Diedit dari Share Link (${new Date(editInfo.at).toLocaleTimeString('id-ID', { hour12: false })})" class="px-1.5 py-0.5 rounded bg-cyan-500/30 border border-cyan-300/60 text-cyan-100 font-mono text-[9px] font-extrabold uppercase shrink-0">DIEDIT</span>`
@@ -8243,5 +8314,34 @@
 
     setInterval(updateRealtimeTick, 100);
   </script>
+  <!-- Remote Share Link Word-Diff Modal -->
+  <div id="remote-diff-modal" class="hidden fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm items-center justify-center p-4" onclick="if(event.target===this)closeRemoteDiffModal()">
+    <div class="bg-[#141417] border border-cyan-500/40 rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-4 py-3 border-b border-[#2a2a30] flex items-center justify-between gap-2 bg-cyan-950/30">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="px-1.5 py-0.5 rounded bg-cyan-500/30 border border-cyan-300/60 text-cyan-100 font-mono text-[10px] font-extrabold uppercase">DIEDIT</span>
+            <h3 id="remote-diff-modal-title" class="text-sm font-bold text-white truncate">Perubahan dari Share Link</h3>
+          </div>
+          <div id="remote-diff-modal-meta" class="text-[11px] font-mono text-cyan-300/80 mt-0.5 truncate">—</div>
+        </div>
+        <button type="button" onclick="closeRemoteDiffModal()" class="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white transition">✕</button>
+      </div>
+      <div class="p-4 space-y-3 overflow-y-auto">
+        <div>
+          <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-300 mb-1">Hasil Baru (Bagian cyan = diubah / ditambahkan)</div>
+          <div id="remote-diff-modal-after" class="remote-diff-strip bg-[#0b0b0d] border border-cyan-500/35 rounded-xl p-3 text-xs leading-relaxed text-zinc-300 whitespace-pre-wrap break-words font-sans"></div>
+        </div>
+        <div>
+          <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500 mb-1">Teks Sebelumnya</div>
+          <div id="remote-diff-modal-before" class="bg-[#0b0b0d] border border-[#2a2a30] rounded-xl p-3 text-xs leading-relaxed text-zinc-400 whitespace-pre-wrap break-words font-sans"></div>
+        </div>
+      </div>
+      <div class="px-4 py-3 border-t border-[#2a2a30] flex items-center justify-end gap-2 bg-[#101012]">
+        <button type="button" id="remote-diff-clear-btn" onclick="clearSingleRemoteEditField()" class="px-3 py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/35 border border-cyan-500/40 text-cyan-200 text-xs font-bold transition">Tandai Field Dibaca</button>
+        <button type="button" onclick="closeRemoteDiffModal()" class="px-3 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-200 text-xs font-semibold transition">Tutup</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
