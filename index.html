@@ -556,6 +556,7 @@
 
           <div class="flex items-center gap-1.5">
             <button onclick="triggerImportFile()" class="px-2.5 py-1 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-300 text-xs font-semibold transition">Import</button>
+            <button id="btn-gsheet-sync" type="button" onclick="openGSheetSyncModal()" title="Hubungkan link Google Sheet (Auto-Sync 1 arah: Sheet → Editor)" class="px-2.5 py-1 rounded-lg bg-[#1e1e22] hover:bg-emerald-600/25 border border-[#2a2a30] text-emerald-300 text-xs font-semibold flex items-center gap-1.5 transition"><span id="gsheet-sync-dot" class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span><span>Sheet Link</span></button>
             <button onclick="exportRundownExcel()" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition">Excel</button>
             <button onclick="exportRundownJSON()" class="px-2.5 py-1 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-300 text-xs font-semibold transition">JSON</button>
             <button onclick="exportRundownCSV()" class="px-2.5 py-1 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-300 text-xs font-semibold transition">CSV</button>
@@ -8207,6 +8208,368 @@
       updateRealtimeTick();
     });
 
+
+    // =====================================================================
+    // GOOGLE SHEET LINK (1-WAY AUTO-SYNC: SHEET -> EDITOR)
+    // =====================================================================
+    const GSHEET_SYNC_KEY = 'cueflow_gsheet_sync_v1';
+    let gsheetPollTimer = null;
+    let lastGSheetCsvSig = '';
+    let gsheetLastSyncOkAt = 0;
+
+    function loadGSheetConfig() {
+      try {
+        const raw = localStorage.getItem(GSHEET_SYNC_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            return {
+              url: String(parsed.url || ''),
+              autoSync: parsed.autoSync !== false,
+              intervalSec: Math.max(5, Number(parsed.intervalSec) || 15)
+            };
+          }
+        }
+      } catch (_) {}
+      return { url: '', autoSync: true, intervalSec: 15 };
+    }
+
+    function saveGSheetConfig(cfg) {
+      try {
+        localStorage.setItem(GSHEET_SYNC_KEY, JSON.stringify(cfg));
+      } catch (_) {}
+    }
+
+    function buildGoogleSheetCsvUrl(rawUrl) {
+      const clean = String(rawUrl || '').trim();
+      if (!clean) return '';
+      if (/output=csv|format=csv/i.test(clean)) return clean;
+      const idMatch = clean.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (idMatch) {
+        const sheetId = idMatch[1];
+        const gidMatch = clean.match(/[#&?]gid=(\d+)/);
+        const gid = gidMatch ? gidMatch[1] : '0';
+        return `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`;
+      }
+      return clean;
+    }
+
+    function parseCsvRows(text) {
+      const rows = [];
+      let row = [];
+      let cell = '';
+      let inQuotes = false;
+      const s = String(text || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      for (let i = 0; i < s.length; i++) {
+        const ch = s[i];
+        const next = s[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            cell += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            cell += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ',') {
+            row.push(cell);
+            cell = '';
+          } else if (ch === '\n') {
+            row.push(cell);
+            rows.push(row);
+            row = [];
+            cell = '';
+          } else {
+            cell += ch;
+          }
+        }
+      }
+      if (cell.length > 0 || row.length > 0) {
+        row.push(cell);
+        rows.push(row);
+      }
+      return rows;
+    }
+
+    function updateGSheetStatusUI(statusText, state = 'idle') {
+      const dot = document.getElementById('gsheet-sync-dot');
+      const statusEl = document.getElementById('gsheet-sync-status');
+      const btn = document.getElementById('btn-gsheet-sync');
+      if (dot) {
+        if (state === 'ok') dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse';
+        else if (state === 'syncing') dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
+        else if (state === 'error') dot.className = 'w-1.5 h-1.5 rounded-full bg-red-400';
+        else dot.className = 'w-1.5 h-1.5 rounded-full bg-zinc-500';
+      }
+      if (btn) {
+        btn.className = state === 'ok'
+          ? 'px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/50 text-emerald-200 text-xs font-semibold flex items-center gap-1.5 transition'
+          : 'px-2.5 py-1 rounded-lg bg-[#1e1e22] hover:bg-emerald-600/25 border border-[#2a2a30] text-emerald-300 text-xs font-semibold flex items-center gap-1.5 transition';
+      }
+      if (statusEl && statusText) {
+        statusEl.textContent = statusText;
+        statusEl.className = state === 'ok'
+          ? 'text-[11px] font-mono text-emerald-300'
+          : (state === 'error' ? 'text-[11px] font-mono text-red-300' : (state === 'syncing' ? 'text-[11px] font-mono text-amber-300' : 'text-[11px] font-mono text-zinc-400'));
+      }
+    }
+
+    function openGSheetSyncModal() {
+      const modal = document.getElementById('gsheet-sync-modal');
+      if (!modal) return;
+      const cfg = loadGSheetConfig();
+      const urlIn = document.getElementById('gsheet-url-input');
+      const autoEl = document.getElementById('gsheet-autosync-toggle');
+      const intEl = document.getElementById('gsheet-interval-select');
+      if (urlIn) urlIn.value = cfg.url;
+      if (autoEl) autoEl.checked = !!cfg.autoSync;
+      if (intEl) intEl.value = String(cfg.intervalSec || 15);
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeGSheetSyncModal() {
+      const modal = document.getElementById('gsheet-sync-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function applyGSheetCsvData(csvText, forceApply = false) {
+      const rows = parseCsvRows(csvText).filter(r => r.some(c => String(c || '').trim() !== ''));
+      if (rows.length < 2) return { ok: false, error: 'Spreadsheet kosong atau format tidak terbaca.' };
+
+      // Auto-detect header row within first 6 rows
+      let headerIdx = -1;
+      for (let i = 0; i < Math.min(6, rows.length); i++) {
+        const lower = rows[i].map(c => String(c || '').trim().toLowerCase());
+        if (lower.some(c => c.includes('segment title') || c === 'title' || c === 'judul' || c === 'acara') &&
+            lower.some(c => c === 'type' || c === 'tipe' || c.startsWith('dur') || c.includes('cue'))) {
+          headerIdx = i;
+          break;
+        }
+      }
+      if (headerIdx === -1) headerIdx = 0;
+
+      const hdr = rows[headerIdx].map(c => String(c || '').trim().toLowerCase());
+      const findCol = (preds) => hdr.findIndex(h => preds.some(p => p(h)));
+
+      const cCue = findCol([h => h === 'cue #' || h === 'cue' || h === 'no' || h === '#']);
+      const cType = findCol([h => h === 'type' || h === 'tipe' || h === 'jenis']);
+      const cStart = findCol([h => h === 'start' || h.includes('start time') || h === 'mulai']);
+      const cEnd = findCol([h => h === 'end' || h.includes('end time') || h === 'selesai']);
+      const cDur = findCol([h => h.startsWith('dur') || h === 'duration' || h === 'durasi']);
+      const cTag = findCol([h => h === 'tag' || h === 'color' || h === 'warna']);
+      const cTitle = findCol([h => h.includes('segment title') || h === 'title' || h === 'judul' || h === 'segment' || h === 'acara']);
+      const cSub = findCol([h => h.includes('presenter') || h.includes('subtitle') || h.includes('pembicara') || h.includes('pic')]);
+      const cVid = findCol([h => h.includes('video') || h.includes('led')]);
+      const cAud = findCol([h => h.includes('audio') || h.includes('sound')]);
+      const cLgt = findCol([h => h.includes('lighting') || h.includes('lampu')]);
+      const cStg = findCol([h => h === 'stage' || h.includes('stage') || h.includes('panggung')]);
+      const cPub = findCol([h => h === 'public' || h === 'publik']);
+      const cStatus = findCol([h => h === 'status']);
+
+      if (cTitle === -1) {
+        return { ok: false, error: 'Kolom "Segment Title" / "Title" tidak ditemukan di baris header.' };
+      }
+
+      // Read Start Time from executive row above header if present
+      for (let m = 0; m < headerIdx; m++) {
+        const mr = rows[m] || [];
+        mr.forEach((cell, cIdx) => {
+          const lbl = String(cell || '').trim().toUpperCase();
+          if (lbl === 'START TIME' && mr[cIdx + 1]) {
+            const st = String(mr[cIdx + 1]).trim();
+            if (st) appState.showStartTime = normalizeStartTimeInput(st);
+          }
+        });
+      }
+
+      const validColors = new Set(TAG_COLORS.map(c => c.id));
+      const newItems = [];
+      let cueCounter = 0;
+      const oldActiveCueNum = (() => {
+        const ac = (appState.items || []).find(it => it.id === appState.playback?.activeCueId);
+        return ac ? String(ac.cueNumber || '') : '';
+      })();
+
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const r = rows[i];
+        const title = String(r[cTitle] || '').trim();
+        const typeRaw = cType !== -1 ? String(r[cType] || '').trim().toUpperCase() : 'CUE';
+        if (!title) continue;
+
+        if (typeRaw === 'RUNDOWN' || typeRaw === 'SEGMENT') {
+          const startRaw = cStart !== -1 ? String(r[cStart] || '').trim() : '';
+          newItems.push({
+            id: `grp-gs-${i}`,
+            type: 'group',
+            title,
+            anchorStartTime: startRaw ? normalizeStartTimeInput(startRaw) : ''
+          });
+        } else if (typeRaw === 'GROUP' || typeRaw === 'SEQUENCE' || typeRaw === 'SEQ') {
+          newItems.push({
+            id: `grp-gs-${i}`,
+            type: 'group',
+            title
+          });
+        } else if (typeRaw === 'MILESTONE' || typeRaw === 'FLAG' || typeRaw === 'NOTE') {
+          newItems.push({
+            id: `ms-gs-${i}`,
+            type: 'milestone',
+            title
+          });
+        } else {
+          cueCounter += 1;
+          let parsedDur = 0;
+          const rawDur = cDur !== -1 ? String(r[cDur] || '').trim() : '';
+          if (rawDur) {
+            parsedDur = parseDurationWithFormat(rawDur, 'hhmm');
+          } else if (cStart !== -1 && cEnd !== -1 && String(r[cStart] || '').trim() && String(r[cEnd] || '').trim()) {
+            const st = timeStrToSeconds(normalizeStartTimeInput(String(r[cStart])));
+            const en = timeStrToSeconds(normalizeStartTimeInput(String(r[cEnd])));
+            parsedDur = en >= st ? (en - st) : (en + 86400 - st);
+          }
+          if (!parsedDur || parsedDur <= 0) parsedDur = 300;
+
+          const tagRaw = cTag !== -1 ? String(r[cTag] || 'emerald').trim().toLowerCase() : 'emerald';
+          const pubRaw = cPub !== -1 ? String(r[cPub] || 'YES').trim().toUpperCase() : 'YES';
+          const statusRaw = cStatus !== -1 ? String(r[cStatus] || 'ACTIVE').trim().toUpperCase() : 'ACTIVE';
+          const cueNum = (cCue !== -1 ? String(r[cCue] || '').trim() : '') || String(cueCounter);
+
+          newItems.push({
+            id: `cue-gs-${i}`,
+            type: 'cue',
+            cueNumber: cueNum,
+            title,
+            subtitle: cSub !== -1 ? String(r[cSub] || '') : '',
+            durationSec: parsedDur,
+            color: validColors.has(tagRaw) ? tagRaw : 'emerald',
+            notes: {
+              video: cVid !== -1 ? String(r[cVid] || '') : '',
+              audio: cAud !== -1 ? String(r[cAud] || '') : '',
+              lighting: cLgt !== -1 ? String(r[cLgt] || '') : '',
+              stage: cStg !== -1 ? String(r[cStg] || '') : ''
+            },
+            isPublic: !(pubRaw === 'NO' || pubRaw === 'FALSE' || pubRaw === '0'),
+            skip: (statusRaw === 'SKIPPED' || statusRaw === 'SKIP')
+          });
+        }
+      }
+
+      if (newItems.length === 0) {
+        return { ok: false, error: 'Tidak ada baris rundown valid yang ditemukan di sheet.' };
+      }
+
+      appState.items = newItems;
+      renumberCues();
+      const firstCue = newItems.find(it => it.type === 'cue');
+      const matchedCue = oldActiveCueNum ? newItems.find(it => it.type === 'cue' && String(it.cueNumber || '') === oldActiveCueNum) : null;
+      if (matchedCue) appState.playback.activeCueId = matchedCue.id;
+      else if (firstCue) appState.playback.activeCueId = firstCue.id;
+
+      saveAndBroadcast(true);
+      return { ok: true, count: newItems.length };
+    }
+
+    async function syncFromGoogleSheet(isManual = false) {
+      const cfg = loadGSheetConfig();
+      const csvUrl = buildGoogleSheetCsvUrl(cfg.url);
+      if (!csvUrl) {
+        updateGSheetStatusUI('Belum terhubung', 'idle');
+        return;
+      }
+      if (!isManual && isUserEditingRundownTable()) return;
+
+      updateGSheetStatusUI('Menyinkronkan...', 'syncing');
+      try {
+        const sep = csvUrl.includes('?') ? '&' : '?';
+        const res = await fetch(`${csvUrl}${sep}t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} — pastikan akses sheet Anyone with the link (Viewer).`);
+        }
+        const text = await res.text();
+        if (/^\s*<!doctype html/i.test(text) || /accounts\.google\.com/i.test(text)) {
+          throw new Error('Sheet masih terkunci login. Ubah akses ke "Anyone with the link (Viewer)".');
+        }
+        const sig = `${text.length}:${text}`;
+        if (!isManual && sig === lastGSheetCsvSig) {
+          const tStr = gsheetLastSyncOkAt ? new Date(gsheetLastSyncOkAt).toLocaleTimeString('id-ID', { hour12: false }) : '';
+          updateGSheetStatusUI(`Terhubung • ${tStr ? 'Sync ' + tStr : 'Tidak ada perubahan'}`, 'ok');
+          return;
+        }
+        const applied = applyGSheetCsvData(text, isManual);
+        if (!applied.ok) {
+          throw new Error(applied.error);
+        }
+        lastGSheetCsvSig = sig;
+        gsheetLastSyncOkAt = Date.now();
+        const tStr = new Date(gsheetLastSyncOkAt).toLocaleTimeString('id-ID', { hour12: false });
+        updateGSheetStatusUI(`Sinkron • ${tStr} (${applied.count} baris)`, 'ok');
+        showToast(isManual ? `Berhasil sync ${applied.count} baris dari Google Sheet!` : `Google Sheet berubah — ${applied.count} baris diperbarui.`, 'emerald');
+      } catch (err) {
+        const msg = err?.message || 'Gagal mengambil CSV dari Google Sheet.';
+        updateGSheetStatusUI(`Gagal: ${msg}`, 'error');
+        if (isManual) showToast(msg, 'red');
+      }
+    }
+
+    function restartGSheetPolling() {
+      if (gsheetPollTimer) {
+        clearInterval(gsheetPollTimer);
+        gsheetPollTimer = null;
+      }
+      const cfg = loadGSheetConfig();
+      if (!cfg.url || !cfg.autoSync) {
+        if (!cfg.url) updateGSheetStatusUI('Belum terhubung', 'idle');
+        return;
+      }
+      const ms = Math.max(5, Number(cfg.intervalSec) || 15) * 1000;
+      gsheetPollTimer = setInterval(() => syncFromGoogleSheet(false), ms);
+    }
+
+    async function connectGSheetFromModal() {
+      const url = (document.getElementById('gsheet-url-input')?.value || '').trim();
+      const autoSync = !!document.getElementById('gsheet-autosync-toggle')?.checked;
+      const intervalSec = Math.max(5, Number(document.getElementById('gsheet-interval-select')?.value) || 15);
+      if (!url) {
+        showToast('Tempel link Google Sheets terlebih dahulu.', 'amber');
+        return;
+      }
+      saveGSheetConfig({ url, autoSync, intervalSec });
+      lastGSheetCsvSig = '';
+      await syncFromGoogleSheet(true);
+      restartGSheetPolling();
+    }
+
+    function disconnectGSheet() {
+      if (gsheetPollTimer) {
+        clearInterval(gsheetPollTimer);
+        gsheetPollTimer = null;
+      }
+      lastGSheetCsvSig = '';
+      saveGSheetConfig({ url: '', autoSync: true, intervalSec: 15 });
+      const urlIn = document.getElementById('gsheet-url-input');
+      if (urlIn) urlIn.value = '';
+      updateGSheetStatusUI('Link diputus — tidak terhubung', 'idle');
+      showToast('Koneksi Google Sheet diputus.', 'zinc');
+    }
+
+    // Auto-resume Google Sheet 1-way sync on load (Host only)
+    if (!isRemoteReceiver) {
+      const initGsCfg = loadGSheetConfig();
+      if (initGsCfg.url && initGsCfg.autoSync) {
+        setTimeout(() => {
+          syncFromGoogleSheet(false);
+          restartGSheetPolling();
+        }, 1200);
+      }
+    }
+
     setInterval(updateRealtimeTick, 100);
   </script>
   <!-- Remote Share Link Word-Diff Modal -->
@@ -8235,6 +8598,56 @@
       <div class="px-4 py-3 border-t border-[#2a2a30] flex items-center justify-end gap-2 bg-[#101012]">
         <button type="button" id="remote-diff-clear-btn" onclick="clearSingleRemoteEditField()" class="px-3 py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/35 border border-cyan-500/40 text-cyan-200 text-xs font-bold transition">Tandai Field Dibaca</button>
         <button type="button" onclick="closeRemoteDiffModal()" class="px-3 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-200 text-xs font-semibold transition">Tutup</button>
+      </div>
+    </div>
+  </div>
+  <!-- Google Sheet 1-Way Auto-Sync Modal -->
+  <div id="gsheet-sync-modal" class="hidden fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm items-center justify-center p-4" onclick="if(event.target===this)closeGSheetSyncModal()">
+    <div class="bg-[#141417] border border-emerald-500/40 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col">
+      <div class="px-4 py-3 border-b border-[#2a2a30] flex items-center justify-between gap-2 bg-emerald-950/25">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 font-mono text-[10px] font-extrabold uppercase">1-ARAH</span>
+            <h3 class="text-sm font-bold text-white truncate">Link Google Sheet (Auto-Sync)</h3>
+          </div>
+          <div class="text-[11px] text-zinc-400 mt-0.5">Perubahan di Google Sheets otomatis masuk ke Editor CueFlow.</div>
+        </div>
+        <button type="button" onclick="closeGSheetSyncModal()" class="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white transition">✕</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div>
+          <label class="block text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400 mb-1">URL Google Sheets</label>
+          <input id="gsheet-url-input" type="text" placeholder="https://docs.google.com/spreadsheets/d/.../edit#gid=0" class="w-full bg-[#0b0b0d] border border-[#2a2a30] focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none" style="user-select: text;" />
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-[#101012] border border-[#2a2a30] rounded-xl px-3 py-2">
+          <label class="flex items-center gap-2 text-xs text-zinc-200 cursor-pointer">
+            <input id="gsheet-autosync-toggle" type="checkbox" checked class="rounded accent-emerald-500" />
+            <span class="font-semibold">Auto-Sync Aktif</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] font-mono text-zinc-400">CEK TIAP</span>
+            <select id="gsheet-interval-select" class="bg-[#161618] border border-[#2a2a30] rounded-lg px-2 py-1 text-xs font-mono text-white focus:outline-none">
+              <option value="10">10 dtk</option>
+              <option value="15" selected>15 dtk</option>
+              <option value="30">30 dtk</option>
+              <option value="60">60 dtk</option>
+            </select>
+          </div>
+        </div>
+        <div class="bg-[#0b0b0d] border border-[#2a2a30] rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+          <span class="text-[10px] font-mono text-zinc-500 uppercase shrink-0">Status:</span>
+          <span id="gsheet-sync-status" class="text-[11px] font-mono text-zinc-400 text-right">Belum terhubung</span>
+        </div>
+        <div class="text-[11px] text-zinc-400 leading-relaxed bg-[#101012]/60 border border-[#222226] rounded-xl p-2.5">
+          Setel akses Google Sheet ke <strong class="text-zinc-200">Anyone with the link (Viewer)</strong> atau <strong class="text-zinc-200">File → Share → Publish to web → CSV</strong>. Gunakan format kolom seperti hasil tombol <strong class="text-emerald-300">Excel</strong> di CueFlow agar semua kolom (<code class="text-zinc-300">Cue #</code>, <code class="text-zinc-300">Type</code>, <code class="text-zinc-300">Dur</code>, <code class="text-zinc-300">Segment Title</code>, dll.) langsung cocok otomatis.
+        </div>
+      </div>
+      <div class="px-4 py-3 border-t border-[#2a2a30] flex flex-wrap items-center justify-between gap-2 bg-[#101012]">
+        <button type="button" onclick="disconnectGSheet()" class="px-3 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-red-500/20 border border-[#2a2a30] text-zinc-400 hover:text-red-300 text-xs font-semibold transition">Putus Link</button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="syncFromGoogleSheet(true)" class="px-3 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-200 text-xs font-semibold transition">Sync Sekarang</button>
+          <button type="button" onclick="connectGSheetFromModal()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">Hubungkan &amp; Sync</button>
+        </div>
       </div>
     </div>
   </div>
