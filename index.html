@@ -225,9 +225,15 @@
       box-sizing: border-box;
     }
     .remote-edited-field {
-      color: #67e8f9 !important;
-      background-color: rgba(6, 182, 212, 0.14) !important;
-      border: 1px solid rgba(34, 211, 238, 0.6) !important;
+      border: 1px solid rgba(34, 211, 238, 0.65) !important;
+      background-color: rgba(6, 182, 212, 0.06) !important;
+    }
+    .remote-diff-strip mark {
+      background-color: rgba(6, 182, 212, 0.28);
+      color: #67e8f9;
+      font-weight: 700;
+      border-radius: 3px;
+      padding: 0 2px;
     }
   </style>
 </head>
@@ -2694,7 +2700,61 @@
       return !!(tbody && tbody.contains(ae));
     }
 
-    function markRemoteEdited(itemId = null, summary = 'Mengubah rundown', fieldKey = null) {
+    function renderWordDiffHtml(beforeRaw, afterRaw) {
+      const before = String(beforeRaw ?? '');
+      const after = String(afterRaw ?? '');
+      if (before === after) return '';
+      const tokenize = (s) => s.match(/\s+|[^\s]+/g) || [];
+      const a = tokenize(before);
+      const b = tokenize(after);
+      // Fast guard for very long texts: highlight full new text
+      if (a.length * b.length > 16000) {
+        return `<mark>${escapeHtml(after)}</mark>`;
+      }
+      const m = a.length, n = b.length;
+      const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+      for (let i = m - 1; i >= 0; i--) {
+        for (let j = n - 1; j >= 0; j--) {
+          if (a[i] === b[j]) dp[i][j] = dp[i + 1][j + 1] + 1;
+          else dp[i][j] = dp[i + 1][j] >= dp[i][j + 1] ? dp[i + 1][j] : dp[i][j + 1];
+        }
+      }
+      let i = 0, j = 0;
+      const parts = [];
+      let addedBuf = '';
+      const flushAdded = () => {
+        if (!addedBuf) return;
+        const lead = addedBuf.match(/^\s*/)[0];
+        const trail = addedBuf.match(/\s*$/)[0];
+        const core = addedBuf.slice(lead.length, addedBuf.length - trail.length);
+        if (core) {
+          parts.push(escapeHtml(lead) + `<mark>${escapeHtml(core)}</mark>` + escapeHtml(trail));
+        } else {
+          parts.push(escapeHtml(addedBuf));
+        }
+        addedBuf = '';
+      };
+      while (i < m && j < n) {
+        if (a[i] === b[j]) {
+          flushAdded();
+          parts.push(escapeHtml(b[j]));
+          i++; j++;
+        } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+          i++;
+        } else {
+          addedBuf += b[j];
+          j++;
+        }
+      }
+      while (j < n) {
+        addedBuf += b[j];
+        j++;
+      }
+      flushAdded();
+      return parts.join('');
+    }
+
+    function markRemoteEdited(itemId = null, summary = 'Mengubah rundown', fieldKey = null, beforeVal = undefined, afterVal = undefined) {
       if (!isRemoteEditor) return;
       const now = Date.now();
       appState.lastEditMeta = {
@@ -2711,7 +2771,12 @@
         const prev = appState.remoteEditedIds[itemId] || {};
         const nextFields = (prev.fields && typeof prev.fields === 'object') ? { ...prev.fields } : {};
         if (fieldKey) {
-          nextFields[fieldKey] = now;
+          const prevFieldObj = nextFields[fieldKey];
+          const origBefore = (prevFieldObj && typeof prevFieldObj === 'object' && prevFieldObj.before !== undefined)
+            ? prevFieldObj.before
+            : (beforeVal !== undefined ? String(beforeVal) : '');
+          const nextAfter = afterVal !== undefined ? String(afterVal) : '';
+          nextFields[fieldKey] = { at: now, before: origBefore, after: nextAfter };
         }
         appState.remoteEditedIds[itemId] = { at: now, label: 'Share Link', fields: nextFields };
       }
@@ -4275,35 +4340,49 @@
       const item = appState.items.find(i => i.id === id);
       if (!item) return;
 
+      let beforeVal = '';
+      let afterVal = '';
+
       if (fieldPath === 'durationSec') {
+        beforeVal = formatDurationHHMMSS(item.durationSec);
         item.durationSec = Math.max(0, parseDurationInput(rawValue));
+        afterVal = formatDurationHHMMSS(item.durationSec);
       } else if (fieldPath === 'anchorStartTime') {
+        beforeVal = item.anchorStartTime || '';
         const trimmed = String(rawValue ?? '').trim();
         if (!trimmed || trimmed.toLowerCase() === 'auto') {
           delete item.anchorStartTime;
+          afterVal = 'Auto';
           showToast('Jam mulai di-unlock — kembali mengikuti hitungan cue sebelumnya.', 'emerald');
         } else {
           item.anchorStartTime = normalizeStartTimeInput(trimmed);
+          afterVal = item.anchorStartTime;
           showToast(`Jam mulai dikunci di ${item.anchorStartTime}.`, 'amber');
         }
       } else if (fieldPath === 'endTime') {
         const { computed } = computeSchedule();
         const compItem = computed.find(c => c.id === id);
         if (compItem) {
+          beforeVal = secondsToHMS(compItem.schedEndSec);
           const normalizedEnd = normalizeStartTimeInput(rawValue);
           const newEndSec = timeStrToSeconds(normalizedEnd);
           let diffSec = newEndSec - compItem.schedStartSec;
           if (diffSec < 0) diffSec += 86400;
           item.durationSec = Math.max(0, diffSec);
+          afterVal = normalizedEnd;
         }
       } else if (fieldPath.startsWith('notes.')) {
         const dept = fieldPath.split('.')[1];
         if (!item.notes) item.notes = { audio: '', lighting: '', video: '', stage: '' };
+        beforeVal = item.notes[dept] || '';
         item.notes[dept] = rawValue;
+        afterVal = rawValue;
       } else {
+        beforeVal = item[fieldPath] !== undefined && item[fieldPath] !== null ? String(item[fieldPath]) : '';
         item[fieldPath] = rawValue;
+        afterVal = String(rawValue ?? '');
       }
-      markRemoteEdited(id, `Edit ${fieldPath}`, fieldPath);
+      markRemoteEdited(id, `Edit ${fieldPath}`, fieldPath, beforeVal, afterVal);
       saveAndBroadcast(rebuild);
     }
 
@@ -6703,6 +6782,14 @@
         const isActive = item.id === appState.playback.activeCueId;
         const editInfo = editedMap[item.id] || null;
         const fEdit = (k) => (editInfo && editInfo.fields && editInfo.fields[k]) ? 'remote-edited-field' : '';
+        const fDiff = (k) => {
+          const info = editInfo && editInfo.fields ? editInfo.fields[k] : null;
+          if (!info || typeof info !== 'object' || info.before === undefined || info.after === undefined) return '';
+          if (String(info.before) === String(info.after)) return '';
+          const diffHtml = renderWordDiffHtml(info.before, info.after);
+          if (!diffHtml) return '';
+          return `<div class="remote-diff-strip mt-1 px-1.5 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/35 text-[10px] leading-snug text-zinc-400 whitespace-pre-wrap break-words font-sans" title="Hanya bagian berwarna cyan yang berubah / ditambahkan">${diffHtml}</div>`;
+        };
         const editedBadgeHtml = editInfo
           ? `<span title="Diedit dari Share Link (${new Date(editInfo.at).toLocaleTimeString('id-ID', { hour12: false })})" class="px-1.5 py-0.5 rounded bg-cyan-500/30 border border-cyan-300/60 text-cyan-100 font-mono text-[9px] font-extrabold uppercase shrink-0">DIEDIT</span>`
           : '';
@@ -6726,8 +6813,11 @@
               <td colspan="11" class="py-2 px-2">
                 <div class="flex items-center gap-2">
                   <span class="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold shrink-0 ${isSeg ? 'bg-violet-500/25 text-violet-200 border border-violet-400/30' : 'bg-amber-500/15 text-amber-400'}">${isSeg ? 'RUNDOWN' : 'SEQ'}</span>${editedBadgeHtml}
-                  <input type="text" value="${escapeHtml(item.title)}" onchange="updateItemField('${item.id}', 'title', this.value)"
-                    class="editable-input font-mono text-xs font-extrabold uppercase tracking-wider ${isSeg ? 'text-violet-200' : 'text-amber-300'} ${fEdit('title')} flex-1 min-w-0 px-2 py-1" />
+                  <div class="flex-1 min-w-0">
+                    <input type="text" value="${escapeHtml(item.title)}" onchange="updateItemField('${item.id}', 'title', this.value)"
+                      class="editable-input font-mono text-xs font-extrabold uppercase tracking-wider ${isSeg ? 'text-violet-200' : 'text-amber-300'} ${fEdit('title')} w-full px-2 py-1" />
+                    ${fDiff('title')}
+                  </div>
                   <div class="flex items-center gap-1.5 shrink-0 ${isSeg ? 'bg-violet-500/15 border border-violet-400/40' : 'bg-[#101012] border border-[#2a2a30]'} rounded px-1.5 py-0.5"
                     title="${isSeg ? 'Jam mulai terpisah untuk Rundown ini (HH:MM:SS). Klik Unlock untuk kembali jadi Sequence otomatis.' : 'Waktu mengikuti cue sebelumnya. Klik Lock untuk ubah jadi Rundown berjam terpisah.'}">
                     <span class="font-mono text-[9px] font-bold uppercase ${isSeg ? 'text-violet-200' : 'text-zinc-500'} hidden sm:inline">Mulai</span>
@@ -6788,6 +6878,7 @@
               <td colspan="9" class="py-1.5 px-2">
                 <input type="text" value="${escapeHtml(item.title)}" onchange="updateItemField('${item.id}', 'title', this.value)"
                   class="editable-input font-mono text-xs font-bold text-sky-300 ${fEdit('title')} w-full px-2 py-0.5" />
+                ${fDiff('title')}
               </td>
               <td class="py-1.5 pr-3 pl-2 text-right">
                 <button onclick="deleteItem(${index})" title="Delete Note" class="p-1.5 rounded hover:bg-red-500/20 text-zinc-400 hover:text-red-400 transition">
@@ -6870,10 +6961,12 @@
                 oninput="autoGrowTextarea(this)"
                 onchange="updateItemField('${item.id}', 'title', this.value)"
                 class="editable-input font-semibold text-xs text-white ${fEdit('title')} w-full px-2 py-1 resize-y leading-snug min-h-[28px] overflow-hidden">${escapeHtml(item.title || '')}</textarea>
+              ${fDiff('title')}
               <textarea rows="2" data-min-height="44" placeholder="Presenter / VIP Greetings List..."
                 oninput="autoGrowTextarea(this)"
                 onchange="updateItemField('${item.id}', 'subtitle', this.value)"
                 class="editable-input text-[11px] text-zinc-300 ${fEdit('subtitle')} w-full px-2 py-1 mt-0.5 resize-y leading-relaxed min-h-[44px] overflow-hidden">${escapeHtml(item.subtitle || '')}</textarea>
+              ${fDiff('subtitle')}
             </td>
 
             <td class="py-2 px-2 align-top">
@@ -6881,24 +6974,28 @@
                 oninput="autoGrowTextarea(this)"
                 onchange="updateItemField('${item.id}', 'notes.video', this.value)"
                 class="editable-input text-[11px] text-zinc-300 ${fEdit('notes.video')} w-full px-2 py-1 resize-y leading-snug min-h-[44px] overflow-hidden">${escapeHtml(item.notes?.video || '')}</textarea>
+              ${fDiff('notes.video')}
             </td>
             <td class="py-2 px-2 align-top">
               <textarea rows="2" data-min-height="44" placeholder="Audio..."
                 oninput="autoGrowTextarea(this)"
                 onchange="updateItemField('${item.id}', 'notes.audio', this.value)"
                 class="editable-input text-[11px] text-zinc-300 ${fEdit('notes.audio')} w-full px-2 py-1 resize-y leading-snug min-h-[44px] overflow-hidden">${escapeHtml(item.notes?.audio || '')}</textarea>
+              ${fDiff('notes.audio')}
             </td>
             <td class="py-2 px-2 align-top">
               <textarea rows="2" data-min-height="44" placeholder="Lighting..."
                 oninput="autoGrowTextarea(this)"
                 onchange="updateItemField('${item.id}', 'notes.lighting', this.value)"
                 class="editable-input text-[11px] text-zinc-300 ${fEdit('notes.lighting')} w-full px-2 py-1 resize-y leading-snug min-h-[44px] overflow-hidden">${escapeHtml(item.notes?.lighting || '')}</textarea>
+              ${fDiff('notes.lighting')}
             </td>
             <td class="py-2 px-2 align-top">
               <textarea rows="2" data-min-height="44" placeholder="Stage..."
                 oninput="autoGrowTextarea(this)"
                 onchange="updateItemField('${item.id}', 'notes.stage', this.value)"
                 class="editable-input text-[11px] text-zinc-300 ${fEdit('notes.stage')} w-full px-2 py-1 resize-y leading-snug min-h-[44px] overflow-hidden">${escapeHtml(item.notes?.stage || '')}</textarea>
+              ${fDiff('notes.stage')}
             </td>
 
             <td class="py-2 px-2 align-top">
