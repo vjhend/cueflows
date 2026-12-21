@@ -526,9 +526,9 @@
     <!-- =================================================================== -->
     <!-- 1. EDITOR VIEW                                                      -->
     <!-- =================================================================== -->
-    <section id="view-editor" class="view-section flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
+    <section id="view-editor" class="view-section flex-1 flex flex-col overflow-hidden">
       <!-- Left: Rundown Table -->
-      <div class="flex-1 min-h-[62vh] lg:min-h-0 flex flex-col overflow-hidden border-b lg:border-b-0 lg:border-r border-[#2a2a30] shrink-0 lg:shrink">
+      <div class="flex-1 min-h-0 flex flex-col overflow-hidden">
         <!-- Editor Sub-toolbar -->
         <div class="bg-[#141417] border-b border-[#2a2a30] px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div class="flex flex-wrap items-center gap-2">
@@ -599,130 +599,12 @@
         </div>
       </div>
 
-      <!-- Right: Live Stage Monitor & Rich Stage Message Inspector -->
-      <aside class="w-full lg:w-[360px] xl:w-[390px] bg-[#141417] flex flex-col lg:overflow-y-auto shrink-0 p-3.5 gap-3.5">
-        <!-- Mini Stage Monitor -->
-        <div class="bg-[#0b0b0d] border border-[#2a2a30] rounded-xl p-3 relative overflow-hidden">
-          <div class="flex items-center justify-between text-[10px] font-mono text-zinc-400 mb-1">
-            <span id="mini-cue-badge" class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-bold">CUE 2</span>
-            <span id="mini-wall-clock" class="tabular-nums">09:00:00</span>
-          </div>
-
-          <div class="flex items-center justify-center gap-2">
-            <button onclick="adjustActiveCueTime(-60)" class="px-2 py-1 rounded bg-[#1e1e22] hover:bg-amber-500/20 text-amber-300 font-mono text-xs font-bold">-1m</button>
-            <div id="mini-countdown" class="font-mono text-4xl font-extrabold text-center py-2 tabular-nums tracking-tight text-emerald-400">03:00</div>
-            <button onclick="adjustActiveCueTime(60)" class="px-2 py-1 rounded bg-[#1e1e22] hover:bg-emerald-500/20 text-emerald-300 font-mono text-xs font-bold">+1m</button>
-          </div>
-
-          <div class="w-full h-1.5 bg-[#1e1e22] rounded-full overflow-hidden mb-2">
-            <div id="mini-progress-bar" class="h-full bg-emerald-500 transition-all duration-200" style="width: 0%"></div>
-          </div>
-          <div id="mini-cue-title" class="text-xs font-bold text-white truncate">Opening Title Sequence</div>
-          <div id="mini-next-title" class="text-[11px] text-zinc-500 truncate mt-0.5">Next: Opening Keynote</div>
-          <div id="mini-preview-bar" class="hidden mt-2 p-2 rounded-lg bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="text-[9px] font-mono font-extrabold text-emerald-400 uppercase">PREVIEW (BELUM KE STAGE)</div>
-              <div id="mini-preview-title" class="text-[11px] font-bold text-white truncate">—</div>
-            </div>
-            <button type="button" onclick="takePreviewToStage()" class="px-2 py-1 rounded bg-red-600 hover:bg-red-500 text-white font-mono text-[10px] font-extrabold shrink-0 transition">START / ON AIR</button>
-          </div>
-
-          <!-- Mini Banner Preview -->
-          <div id="mini-msg-banner" class="hidden mt-2 bg-amber-500 text-black rounded-lg px-2.5 py-1.5 text-[10px] font-bold"></div>
-
-          <!-- Mini Fullscreen Takeover Preview -->
-          <div id="mini-takeover-overlay" class="hidden absolute inset-0 bg-[#0b0b0d]/95 p-3 flex flex-col justify-between z-20">
-            <div class="flex items-center justify-between text-[9px] font-mono text-amber-400">
-              <span>FULLSCREEN TAKEOVER</span>
-              <span id="mini-takeover-timer" class="font-bold">03:00</span>
-            </div>
-            <div id="mini-takeover-content" class="text-white text-[11px]"></div>
-          </div>
-        </div>
-
-        <!-- Rich Stage Message & Sponsor Broadcaster -->
-        <div class="bg-[#161618] border border-[#2a2a30] rounded-xl p-3 flex flex-col gap-2.5">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-extrabold text-white flex items-center gap-1.5">
-              <i data-lucide="megaphone" class="w-3.5 h-3.5 text-amber-400"></i>
-              <span data-i18n="msg_sponsors_title">Stage Message & Sponsors</span>
-            </span>
-            <div class="flex items-center gap-1.5">
-              <button id="btn-toggle-message" class="px-3 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-xs font-bold text-zinc-200 transition">ON AIR</button>
-              <button onclick="clearStageMessage()" title="Clear Message" class="p-1.5 rounded-lg bg-[#1e1e22] hover:bg-red-500/20 text-zinc-400 hover:text-red-300 border border-[#2a2a30] transition">
-                <i data-lucide="x" class="w-3.5 h-3.5"></i>
-              </button>
-            </div>
-          </div>
-
-          <!-- Formatting Toolbar -->
-          <div class="flex flex-wrap items-center gap-1 bg-[#101012] border border-[#2a2a30] p-1 rounded-lg">
-            <button type="button" onclick="applyMsgFormat('bold')" title="Bold (**text**)" class="px-2 py-1 rounded hover:bg-[#1e1e22] text-xs font-black text-zinc-200">B</button>
-            <button type="button" onclick="applyMsgFormat('accent')" title="Highlight (==text==)" class="px-2 py-1 rounded hover:bg-[#1e1e22] text-xs font-mono font-bold text-sky-400">==Hi==</button>
-            <button type="button" onclick="applyMsgFormat('heading')" title="Large Heading (# Title)" class="px-2 py-1 rounded hover:bg-[#1e1e22] text-xs font-mono font-bold text-amber-300"># H1</button>
-            <button type="button" onclick="applyMsgFormat('bullet')" title="Bullet List (• Item)" class="px-2 py-1 rounded hover:bg-[#1e1e22] text-xs font-mono text-zinc-300">• List</button>
-            <button type="button" onclick="toggleMsgAlign()" title="Toggle Text Alignment" class="p-1.5 rounded hover:bg-[#1e1e22] text-zinc-300">
-              <i id="icon-msg-align" data-lucide="align-center" class="w-3.5 h-3.5"></i>
-            </button>
-            <select id="msg-scale-select" title="Font Size Scale" class="ml-auto bg-[#161618] border border-[#2a2a30] rounded px-1.5 py-1 text-[10px] font-mono text-zinc-200 focus:outline-none">
-              <option value="auto">Auto-Fit</option>
-              <option value="sm">Size S</option>
-              <option value="md">Size M</option>
-              <option value="lg">Size L</option>
-              <option value="xl">Size XL</option>
-            </select>
-          </div>
-
-          <textarea id="stage-message-input" rows="4" placeholder="Type multi-line stage cue or sponsor recognition list..."
-            class="w-full bg-[#101012] border border-[#2a2a30] rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-amber-500 resize-y leading-relaxed" style="user-select: text;"></textarea>
-
-          <!-- Message Mode Flags -->
-          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-300">
-            <label class="flex items-center gap-1.5 cursor-pointer">
-              <input id="msg-fullscreen-toggle" type="checkbox" class="rounded accent-amber-500" />
-              <span class="font-semibold text-amber-300">Fullscreen Takeover</span>
-            </label>
-            <label class="flex items-center gap-1.5 cursor-pointer">
-              <input id="msg-blink-toggle" type="checkbox" class="rounded accent-amber-500" />
-              <span>Blink</span>
-            </label>
-            <label class="flex items-center gap-1.5 cursor-pointer">
-              <input id="msg-show-timer-toggle" type="checkbox" checked class="rounded accent-emerald-500" />
-              <span>Corner Timer</span>
-            </label>
-          </div>
-
-          <!-- Editable Quick Templates Section -->
-          <div class="pt-2 border-t border-[#2a2a30]">
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="text-[10px] font-mono uppercase tracking-wider text-zinc-400">Quick Templates</span>
-              <div class="flex items-center gap-1">
-                <button type="button" onclick="openSaveNewTemplateModal()" class="px-2 py-0.5 rounded bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold transition">+ Save New</button>
-                <button type="button" onclick="openTemplateManagerModal()" class="px-2 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-300 text-[10px] font-semibold transition">Manage</button>
-              </div>
-            </div>
-            <div id="quick-templates-list" class="flex flex-wrap gap-1.5"></div>
-          </div>
-        </div>
-
-        <!-- Warning & Danger Thresholds -->
-        <div class="bg-[#161618] border border-[#2a2a30] rounded-xl p-3 flex items-center justify-between gap-3">
-          <div class="flex-1">
-            <label class="block text-[10px] font-mono text-amber-400 mb-1">WARN THRESHOLD (SEC)</label>
-            <input id="input-warn-sec" type="number" value="120" class="w-full bg-[#101012] border border-[#2a2a30] rounded-lg px-2.5 py-1.5 font-mono text-xs text-white" style="user-select: text;" />
-          </div>
-          <div class="flex-1">
-            <label class="block text-[10px] font-mono text-red-400 mb-1">DANGER THRESHOLD (SEC)</label>
-            <input id="input-danger-sec" type="number" value="30" class="w-full bg-[#101012] border border-[#2a2a30] rounded-lg px-2.5 py-1.5 font-mono text-xs text-white" style="user-select: text;" />
-          </div>
-        </div>
-      </aside>
     </section>
 
     <!-- =================================================================== -->
     <!-- 2. OPERATOR VIEW (Strict 16:9 Live Stage Monitor + Right Editor)    -->
     <!-- =================================================================== -->
-    <section id="view-operator" class="view-section hidden flex-1 flex-col lg:flex-row overflow-hidden p-3 sm:p-4 gap-4">
+    <section id="view-operator" class="view-section hidden flex-1 flex-col lg:flex-row overflow-y-auto lg:overflow-hidden p-3 sm:p-4 gap-4">
       <!-- Left Column: Compact 16:9 Live Stage Monitor, NOW Card & NEXT Card (No-Scroll Fit) -->
       <div class="w-full lg:w-[400px] xl:w-[430px] flex flex-col gap-2 shrink-0 overflow-y-auto pr-0.5">
         <div id="op-delay-banner" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-[10px] font-extrabold text-center shrink-0">RUNNING +00:00 DELAY</div>
@@ -895,83 +777,82 @@
         <div id="operator-cue-list" class="flex-1 overflow-y-auto flex flex-col gap-2 pr-1"></div>
       </div>
 
-      <!-- Right Column: Message & Sponsor Editor (Moved to Right in Operator View) -->
-      <aside class="w-full lg:w-[340px] xl:w-[370px] flex flex-col gap-3 shrink-0 overflow-y-auto pl-0.5">
-        <!-- Stage Message Editor Card -->
-        <div class="bg-[#161618] border border-[#2a2a30] rounded-2xl p-3.5 flex flex-col gap-2.5">
-          <div class="flex items-center justify-between gap-2">
+      <!-- Right: Live Stage Monitor & Rich Stage Message Inspector -->
+      <aside class="w-full lg:w-[360px] xl:w-[390px] bg-[#141417] border border-[#2a2a30] rounded-2xl flex flex-col lg:overflow-y-auto shrink-0 p-3.5 gap-3.5">
+        <!-- Rich Stage Message & Sponsor Broadcaster -->
+        <div class="bg-[#161618] border border-[#2a2a30] rounded-xl p-3 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
             <span class="text-xs font-extrabold text-white flex items-center gap-1.5">
-              <i data-lucide="message-square-plus" class="w-3.5 h-3.5 text-amber-400"></i>
-              <span data-i18n="op_msg_editor_title">Stage Message Editor</span>
+              <i data-lucide="megaphone" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span data-i18n="msg_sponsors_title">Stage Message & Sponsors</span>
             </span>
             <div class="flex items-center gap-1.5">
-              <button id="op-btn-toggle-message" class="px-2.5 py-1 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] text-zinc-200 text-xs font-bold border border-[#2a2a30] transition">ON AIR</button>
-              <button type="button" onclick="clearStageMessage()" title="Clear Stage Message" class="p-1 rounded-lg bg-[#1e1e22] hover:bg-red-500/20 text-zinc-400 hover:text-red-300 border border-[#2a2a30] transition">
+              <button id="btn-toggle-message" class="px-3 py-1.5 rounded-lg bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-xs font-bold text-zinc-200 transition">ON AIR</button>
+              <button onclick="clearStageMessage()" title="Clear Message" class="p-1.5 rounded-lg bg-[#1e1e22] hover:bg-red-500/20 text-zinc-400 hover:text-red-300 border border-[#2a2a30] transition">
                 <i data-lucide="x" class="w-3.5 h-3.5"></i>
               </button>
             </div>
           </div>
 
-          <div class="flex items-center justify-between gap-2 text-[11px] text-zinc-300 bg-[#101012] border border-[#2a2a30] rounded-lg px-2.5 py-1.5">
-            <label class="flex items-center gap-1.5 text-amber-300 font-semibold cursor-pointer">
-              <input id="op-msg-fullscreen-toggle" type="checkbox" class="rounded accent-amber-500" />
-              <span data-i18n="takeover_toggle">Fullscreen Takeover</span>
-            </label>
-            <label class="flex items-center gap-1.5 text-zinc-300 cursor-pointer">
-              <input id="op-msg-blink-toggle" type="checkbox" class="rounded accent-amber-500" />
-              <span>Blink</span>
-            </label>
+          <!-- Formatting Toolbar -->
+          <div class="flex flex-wrap items-center gap-1 bg-[#101012] border border-[#2a2a30] p-1 rounded-lg">
+            <button type="button" onclick="applyMsgFormat('bold')" title="Bold (**text**)" class="px-2 py-1 rounded hover:bg-[#1e1e22] text-xs font-black text-zinc-200">B</button>
+            <button type="button" onclick="applyMsgFormat('accent')" title="Highlight (==text==)" class="px-2 py-1 rounded hover:bg-[#1e1e22] text-xs font-mono font-bold text-sky-400">==Hi==</button>
+            <button type="button" onclick="applyMsgFormat('heading')" title="Large Heading (# Title)" class="px-2 py-1 rounded hover:bg-[#1e1e22] text-xs font-mono font-bold text-amber-300"># H1</button>
+            <button type="button" onclick="applyMsgFormat('bullet')" title="Bullet List (• Item)" class="px-2 py-1 rounded hover:bg-[#1e1e22] text-xs font-mono text-zinc-300">• List</button>
+            <button type="button" onclick="toggleMsgAlign()" title="Toggle Text Alignment" class="p-1.5 rounded hover:bg-[#1e1e22] text-zinc-300">
+              <i id="icon-msg-align" data-lucide="align-center" class="w-3.5 h-3.5"></i>
+            </button>
+            <select id="msg-scale-select" title="Font Size Scale" class="ml-auto bg-[#161618] border border-[#2a2a30] rounded px-1.5 py-1 text-[10px] font-mono text-zinc-200 focus:outline-none">
+              <option value="auto">Auto-Fit</option>
+              <option value="sm">Size S</option>
+              <option value="md">Size M</option>
+              <option value="lg">Size L</option>
+              <option value="xl">Size XL</option>
+            </select>
           </div>
 
-          <textarea id="op-stage-message-input" rows="3" placeholder="Live stage manager message..."
+          <textarea id="stage-message-input" rows="4" placeholder="Type multi-line stage cue or sponsor recognition list..."
             class="w-full bg-[#101012] border border-[#2a2a30] rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-amber-500 resize-y leading-relaxed" style="user-select: text;"></textarea>
 
-          <div class="flex items-center justify-between gap-2">
-            <button type="button" onclick="sendOperatorMessageNow()" class="flex-1 py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-extrabold text-xs transition" data-i18n="btn_send_live">SEND LIVE</button>
-            <button type="button" onclick="clearStageMessage()" class="py-1.5 px-3 rounded-lg bg-[#1e1e22] hover:bg-red-500/20 border border-[#2a2a30] text-zinc-300 hover:text-red-300 font-semibold text-xs transition" data-i18n="btn_clear">Clear</button>
+          <!-- Message Mode Flags -->
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-300">
+            <label class="flex items-center gap-1.5 cursor-pointer">
+              <input id="msg-fullscreen-toggle" type="checkbox" class="rounded accent-amber-500" />
+              <span class="font-semibold text-amber-300">Fullscreen Takeover</span>
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer">
+              <input id="msg-blink-toggle" type="checkbox" class="rounded accent-amber-500" />
+              <span>Blink</span>
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer">
+              <input id="msg-show-timer-toggle" type="checkbox" checked class="rounded accent-emerald-500" />
+              <span>Corner Timer</span>
+            </label>
           </div>
 
-          <div class="pt-1 border-t border-[#2a2a30]">
-            <div class="text-[10px] font-mono uppercase tracking-wider text-zinc-400 mb-1.5" data-i18n="label_quick_presets">Quick Presets</div>
-            <div id="op-quick-templates-list" class="flex flex-wrap gap-1.5"></div>
+          <!-- Editable Quick Templates Section -->
+          <div class="pt-2 border-t border-[#2a2a30]">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[10px] font-mono uppercase tracking-wider text-zinc-400">Quick Templates</span>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="openSaveNewTemplateModal()" class="px-2 py-0.5 rounded bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold transition">+ Save New</button>
+                <button type="button" onclick="openTemplateManagerModal()" class="px-2 py-0.5 rounded bg-[#1e1e22] hover:bg-[#27272c] border border-[#2a2a30] text-zinc-300 text-[10px] font-semibold transition">Manage</button>
+              </div>
+            </div>
+            <div id="quick-templates-list" class="flex flex-wrap gap-1.5"></div>
           </div>
         </div>
 
-        <!-- Sponsor Banner & Logo Editor Card -->
-        <div class="bg-[#161618] border border-[#2a2a30] rounded-2xl p-3.5 flex flex-col gap-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-white flex items-center gap-1.5">
-              <i data-lucide="award" class="w-3.5 h-3.5 text-sky-400"></i>
-              <span data-i18n="sponsor_editor_title">Sponsor Banner & Logo Editor</span>
-            </span>
-            <label class="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold cursor-pointer">
-              <input id="op-sponsor-visible-toggle" type="checkbox" onchange="toggleSponsorBannerVisible(this.checked)" class="rounded accent-sky-500" />
-              <span id="op-sponsor-status-label" class="text-zinc-400">OFF</span>
-            </label>
+        <!-- Warning & Danger Thresholds -->
+        <div class="bg-[#161618] border border-[#2a2a30] rounded-xl p-3 flex items-center justify-between gap-3">
+          <div class="flex-1">
+            <label class="block text-[10px] font-mono text-amber-400 mb-1">WARN THRESHOLD (SEC)</label>
+            <input id="input-warn-sec" type="number" value="120" class="w-full bg-[#101012] border border-[#2a2a30] rounded-lg px-2.5 py-1.5 font-mono text-xs text-white" style="user-select: text;" />
           </div>
-
-          <div>
-            <label class="block text-[10px] font-mono text-zinc-400 mb-1" data-i18n="sponsor_banner_label">SPONSOR BANNER / LINEUP</label>
-            <textarea id="op-sponsor-banner-input" rows="2" placeholder="Official Sponsors & Partners..."
-              oninput="updateSponsorBannerText(this.value)"
-              class="w-full bg-[#101012] border border-[#2a2a30] rounded-lg p-2 text-xs text-white focus:outline-none focus:border-sky-500 resize-y" style="user-select: text;"></textarea>
-          </div>
-
-          <div>
-            <label class="block text-[10px] font-mono text-zinc-400 mb-1" data-i18n="sponsor_logos_label">SPONSOR LOGOS (1 PER LINE: NAME | URL)</label>
-            <textarea id="op-sponsor-logos-input" rows="3" placeholder="QuantumCloud | https://placehold.co/160x48/18181b/38bdf8?text=QuantumCloud"
-              oninput="updateSponsorLogosText(this.value)"
-              class="w-full bg-[#101012] border border-[#2a2a30] rounded-lg p-2 font-mono text-[11px] text-zinc-200 focus:outline-none focus:border-sky-500 resize-y" style="user-select: text;"></textarea>
-          </div>
-
-          <div class="flex items-center justify-between gap-2 pt-1">
-            <button type="button" onclick="applySponsorToStageNow()" class="flex-1 py-1.5 px-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs transition" data-i18n="btn_sponsor_on_air">Sponsor ON AIR</button>
-            <button type="button" onclick="clearSponsorBanner()" class="py-1.5 px-2.5 rounded-lg bg-[#1e1e22] hover:bg-red-500/20 border border-[#2a2a30] text-zinc-300 hover:text-red-300 font-semibold text-xs transition" data-i18n="btn_clear">Clear</button>
-          </div>
-
-          <div class="pt-1 border-t border-[#2a2a30]">
-            <div class="text-[10px] font-mono uppercase tracking-wider text-zinc-400 mb-1.5" data-i18n="sponsor_presets_label">Sponsor Presets</div>
-            <div id="op-sponsor-presets-list" class="flex flex-wrap gap-1.5"></div>
+          <div class="flex-1">
+            <label class="block text-[10px] font-mono text-red-400 mb-1">DANGER THRESHOLD (SEC)</label>
+            <input id="input-danger-sec" type="number" value="30" class="w-full bg-[#101012] border border-[#2a2a30] rounded-lg px-2.5 py-1.5 font-mono text-xs text-white" style="user-select: text;" />
           </div>
         </div>
       </aside>
@@ -5767,41 +5648,44 @@
       const colsMeta = CUESHEET_EXPORT_COLUMNS.filter(c => selectedKeys.includes(c.key));
       const colCount = Math.max(1, colsMeta.length);
 
+      const deptColsCount = colsMeta.filter(c => !['cue', 'start', 'end', 'dur', 'segment'].includes(c.key)).length;
+      const segWidthPct = deptColsCount >= 4 ? '24%' : (deptColsCount === 3 ? '28%' : (deptColsCount === 2 ? '34%' : (deptColsCount === 1 ? '44%' : 'auto')));
       const thHtml = colsMeta.map(col => {
-        if (col.key === 'cue') return '<th style="width:42px;text-align:center;">Cue</th>';
-        if (['start', 'end', 'dur'].includes(col.key)) return `<th style="width:68px;">${escapeHtml(col.label)}</th>`;
+        if (col.key === 'cue') return '<th style="width:30px;text-align:center;">Cue</th>';
+        if (['start', 'end', 'dur'].includes(col.key)) return `<th style="width:49px;text-align:center;">${escapeHtml(col.label)}</th>`;
+        if (col.key === 'segment') return `<th style="width:${segWidthPct};min-width:190px;">${escapeHtml(col.label)}</th>`;
         return `<th>${escapeHtml(col.label)}</th>`;
       }).join('');
 
       const rowsHtml = computed.map(item => {
         if (item.type === 'group') {
           if (item.isAnchoredStart) {
-            return `<tr style="background:#ede9fe;font-weight:800;color:#4c1d95;-webkit-print-color-adjust:exact;print-color-adjust:exact;"><td colspan="${colCount}" style="padding:8px 10px;border:1px solid #c4b5fd;border-left:4px solid #7c3aed;text-transform:uppercase;font-size:11px;letter-spacing:0.04em;">RUNDOWN • ${secondsToHMS(item.schedStartSec)} — ${escapeHtml(item.title)}</td></tr>`;
+            return `<tr style="background:#ede9fe;font-weight:800;color:#4c1d95;-webkit-print-color-adjust:exact;print-color-adjust:exact;"><td colspan="${colCount}" style="padding:5px 7px;border:1px solid #c4b5fd;border-left:4px solid #7c3aed;text-transform:uppercase;font-size:9px;letter-spacing:0.04em;">RUNDOWN • ${secondsToHMS(item.schedStartSec)} — ${escapeHtml(item.title)}</td></tr>`;
           }
-          return `<tr style="background:#fef3c7;font-weight:800;color:#92400e;-webkit-print-color-adjust:exact;print-color-adjust:exact;"><td colspan="${colCount}" style="padding:8px 10px;border:1px solid #fcd34d;border-left:4px solid #d97706;text-transform:uppercase;font-size:11px;letter-spacing:0.04em;">SEQ — ${escapeHtml(item.title)}</td></tr>`;
+          return `<tr style="background:#fef3c7;font-weight:800;color:#92400e;-webkit-print-color-adjust:exact;print-color-adjust:exact;"><td colspan="${colCount}" style="padding:5px 7px;border:1px solid #fcd34d;border-left:4px solid #d97706;text-transform:uppercase;font-size:9px;letter-spacing:0.04em;">SEQ — ${escapeHtml(item.title)}</td></tr>`;
         }
         if (item.type === 'milestone') {
-          return `<tr style="background:#e0f2fe;font-weight:700;color:#075985;-webkit-print-color-adjust:exact;print-color-adjust:exact;"><td colspan="${colCount}" style="padding:6px 10px;border:1px solid #bae6fd;border-left:4px solid #0284c7;font-family:monospace;font-size:11px;">NOTE • ${secondsToHMS(item.schedStartSec)} — ${escapeHtml(item.title)}</td></tr>`;
+          return `<tr style="background:#e0f2fe;font-weight:700;color:#075985;-webkit-print-color-adjust:exact;print-color-adjust:exact;"><td colspan="${colCount}" style="padding:4px 7px;border:1px solid #bae6fd;border-left:4px solid #0284c7;font-family:monospace;font-size:8.5px;">NOTE • ${secondsToHMS(item.schedStartSec)} — ${escapeHtml(item.title)}</td></tr>`;
         }
 
         const tdsHtml = colsMeta.map(col => {
           if (col.key === 'cue') {
-            return `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-family:monospace;font-weight:700;text-align:center;">${escapeHtml(item.cueNumber || '')}</td>`;
+            return `<td style="padding:4px 4px;border:1px solid #d4d4d8;font-family:monospace;font-weight:700;font-size:8.5px;text-align:center;vertical-align:top;">${escapeHtml(item.cueNumber || '')}</td>`;
           }
           if (col.key === 'start') {
-            return `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-family:monospace;white-space:nowrap;">${secondsToHMS(item.schedStartSec)}</td>`;
+            return `<td style="padding:4px 4px;border:1px solid #d4d4d8;font-family:monospace;font-size:8px;white-space:nowrap;text-align:center;vertical-align:top;">${secondsToHMS(item.schedStartSec)}</td>`;
           }
           if (col.key === 'end') {
-            return `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-family:monospace;white-space:nowrap;">${secondsToHMS(item.schedEndSec)}</td>`;
+            return `<td style="padding:4px 4px;border:1px solid #d4d4d8;font-family:monospace;font-size:8px;white-space:nowrap;text-align:center;vertical-align:top;">${secondsToHMS(item.schedEndSec)}</td>`;
           }
           if (col.key === 'dur') {
-            return `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-family:monospace;white-space:nowrap;">${formatDurationHHMMSS(item.durationSec)}</td>`;
+            return `<td style="padding:4px 4px;border:1px solid #d4d4d8;font-family:monospace;font-size:8px;white-space:nowrap;text-align:center;vertical-align:top;">${formatDurationHHMMSS(item.durationSec)}</td>`;
           }
           if (col.key === 'segment') {
-            return `<td style="padding:7px 8px;border:1px solid #d4d4d8;"><div style="font-weight:700;font-size:12px;">${escapeHtml(item.title)}</div>${item.subtitle ? `<div style="color:#3f3f46;font-size:11px;margin-top:3px;white-space:pre-line;line-height:1.4;">${escapeHtml(item.subtitle)}</div>` : ''}</td>`;
+            return `<td style="padding:4px 6px;border:1px solid #d4d4d8;vertical-align:top;"><div style="font-weight:700;font-size:9px;line-height:1.25;">${escapeHtml(item.title)}</div>${item.subtitle ? `<div style="color:#3f3f46;font-size:8px;margin-top:2px;white-space:pre-line;line-height:1.3;">${escapeHtml(item.subtitle)}</div>` : ''}</td>`;
           }
           const noteVal = item.notes?.[col.key] || '—';
-          return `<td style="padding:7px 8px;border:1px solid #d4d4d8;font-size:11px;vertical-align:top;white-space:pre-line;line-height:1.4;">${escapeHtml(noteVal)}</td>`;
+          return `<td style="padding:4px 5px;border:1px solid #d4d4d8;font-size:8px;vertical-align:top;white-space:pre-line;line-height:1.3;overflow-wrap:anywhere;">${escapeHtml(noteVal)}</td>`;
         }).join('');
 
         return `<tr style="${item.skip ? 'opacity:0.45;' : ''}">${tdsHtml}</tr>`;
@@ -5814,14 +5698,14 @@
           <meta charset="UTF-8" />
           <title>Cuesheet - ${escapeHtml(appState.showTitle)}</title>
           <style>
-            @page { size: landscape; margin: 12mm; }
-            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            @page { size: landscape; margin: 8mm; }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box; }
             body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 0; padding: 0; }
-            .header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #18181b; padding-bottom: 8px; margin-bottom: 12px; }
-            .title { font-size: 18px; font-weight: 800; margin: 0; }
-            .meta { font-family: monospace; font-size: 11px; color: #3f3f46; text-align: right; }
-            table { width: 100%; border-collapse: collapse; font-size: 11px; }
-            th { background: #18181b; color: #ffffff; text-align: left; padding: 7px 8px; border: 1px solid #18181b; font-family: monospace; font-size: 10px; text-transform: uppercase; }
+            .header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #18181b; padding-bottom: 6px; margin-bottom: 8px; }
+            .title { font-size: 15px; font-weight: 800; margin: 0; }
+            .meta { font-family: monospace; font-size: 9px; color: #3f3f46; text-align: right; }
+            table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 8.5px; }
+            th { background: #18181b; color: #ffffff; text-align: left; padding: 5px 5px; border: 1px solid #18181b; font-family: monospace; font-size: 8px; text-transform: uppercase; }
             tr { page-break-inside: avoid; }
           </style>
         </head>
@@ -7389,7 +7273,6 @@
       const nowSecondsOfDay = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() + (now.getMilliseconds() / 1000);
 
       document.getElementById('header-wall-clock').textContent = wallHMS;
-      document.getElementById('mini-wall-clock').textContent = wallHMS;
       document.getElementById('stage-wall-clock').textContent = wallHMS;
       document.getElementById('bs-wall-clock').textContent = wallHMS;
       document.getElementById('clock-digital-hms').textContent = wallHMS;
@@ -7597,27 +7480,8 @@
         clockOffsetPill.textContent = `ON TIME • END ${showEndHMS}`;
       }
 
-      document.getElementById('mini-cue-badge').textContent = activeCue ? `CUE ${activeCue.cueNumber || ''}` : 'NO CUE';
-      const miniCd = document.getElementById('mini-countdown');
-      miniCd.textContent = formattedCountdown;
-      miniCd.className = `font-mono text-4xl font-extrabold text-center py-2 tabular-nums tracking-tight ${timerTextColor}`;
-      const miniBar = document.getElementById('mini-progress-bar');
-      miniBar.style.width = `${progressPct}%`;
-      miniBar.className = `h-full transition-all duration-200 ${barFillColor}`;
-      document.getElementById('mini-cue-title').textContent = activeCue ? activeCue.title : 'No Active Cue';
-      document.getElementById('mini-next-title').textContent = nextCueObj ? `Next: ${nextCueObj.title}` : 'Next: End of Show';
       const previewCueObj = cues.find(c => c.id === appState.playback.previewCueId) || null;
       const showPreviewBar = previewCueObj && (!activeCue || previewCueObj.id !== activeCue.id);
-      const miniPrevBar = document.getElementById('mini-preview-bar');
-      const miniPrevTitle = document.getElementById('mini-preview-title');
-      if (miniPrevBar && miniPrevTitle) {
-        if (showPreviewBar) {
-          miniPrevBar.classList.remove('hidden');
-          miniPrevTitle.textContent = `Cue ${previewCueObj.cueNumber || ''}: ${previewCueObj.title} (${formatDurationHHMMSS(previewCueObj.durationSec)})`;
-        } else {
-          miniPrevBar.classList.add('hidden');
-        }
-      }
       const opPrevBar = document.getElementById('op-preview-banner');
       const opPrevTitle = document.getElementById('op-preview-title');
       if (opPrevBar && opPrevTitle) {
@@ -7868,10 +7732,6 @@
       const takeoverTimerBox = document.getElementById('stage-takeover-timer-box');
       const takeoverClock = document.getElementById('stage-takeover-clock');
       const takeoverShowTitle = document.getElementById('stage-takeover-show-title');
-      const miniBanner = document.getElementById('mini-msg-banner');
-      const miniTakeover = document.getElementById('mini-takeover-overlay');
-      const miniTakeoverContent = document.getElementById('mini-takeover-content');
-      const miniTakeoverTimer = document.getElementById('mini-takeover-timer');
       const bsMsgBox = document.getElementById('bs-message-box');
       const bsMsgText = document.getElementById('bs-message-text');
 
@@ -7925,13 +7785,6 @@
           }
           if (takeoverClock) takeoverClock.textContent = wallHMS;
 
-          miniBanner.classList.add('hidden');
-          miniTakeover.classList.remove('hidden');
-          miniTakeoverContent.className = `rich-msg-render text-white font-bold ${alignClass} ${msg.blink ? 'animate-broadcast-blink' : ''}`;
-          miniTakeoverContent.style.fontSize = isLeftAlign ? '0.72rem' : '0.85rem';
-          miniTakeoverContent.innerHTML = richHtml;
-          miniTakeoverTimer.textContent = formattedCountdown;
-
           if (opMonBanner) opMonBanner.classList.add('hidden');
           if (opMonTakeover) {
             opMonTakeover.classList.remove('hidden');
@@ -7957,11 +7810,6 @@
           const bannerCaps = { auto: 44, sm: 20, md: 28, lg: 36, xl: 48 };
           fitTextToBox(stageMsgText, stageBanner, 11, bannerCaps[scaleMode] || 44, `bn|${scaleMode}|${alignClass}|${richHtml}`);
 
-          miniTakeover.classList.add('hidden');
-          miniBanner.classList.remove('hidden');
-          miniBanner.className = `mt-2 bg-amber-500 text-black rounded-lg px-2.5 py-1.5 shadow-md ${msg.blink ? 'animate-broadcast-blink' : ''}`;
-          miniBanner.innerHTML = `<div class="rich-msg-render banner-mode text-[10px] font-extrabold leading-tight ${alignClass}">${richHtml}</div>`;
-
           if (opMonTakeover) opMonTakeover.classList.add('hidden');
           if (opMonBanner) {
             opMonBanner.classList.remove('hidden');
@@ -7979,8 +7827,6 @@
         stageBanner.classList.add('hidden');
         takeoverOverlay.classList.add('hidden');
         takeoverOverlay.classList.remove('flex');
-        miniBanner.classList.add('hidden');
-        miniTakeover.classList.add('hidden');
         bsMsgBox.classList.add('hidden');
         if (opMonBanner) opMonBanner.classList.add('hidden');
         if (opMonTakeover) opMonTakeover.classList.add('hidden');
