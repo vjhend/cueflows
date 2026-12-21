@@ -8240,18 +8240,26 @@
       } catch (_) {}
     }
 
-    function buildGoogleSheetCsvUrl(rawUrl) {
+    function buildGoogleSheetCsvCandidates(rawUrl) {
       const clean = String(rawUrl || '').trim();
-      if (!clean) return '';
-      if (/output=csv|format=csv/i.test(clean)) return clean;
+      if (!clean) return [];
+      const list = [];
+      if (/output=csv|format=csv|tqx=out:csv/i.test(clean)) {
+        list.push(clean);
+      }
       const idMatch = clean.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
       if (idMatch) {
         const sheetId = idMatch[1];
         const gidMatch = clean.match(/[#&?]gid=(\d+)/);
         const gid = gidMatch ? gidMatch[1] : '0';
-        return `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`;
+        // Primary: gviz endpoint (direct CORS *, no 302 redirect)
+        list.push(`https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&gid=${gid}`);
+        // Fallback: classic CSV export endpoint
+        list.push(`https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`);
+      } else if (list.length === 0) {
+        list.push(clean);
       }
-      return clean;
+      return [...new Set(list)];
     }
 
     function parseCsvRows(text) {
@@ -8478,24 +8486,50 @@
 
     async function syncFromGoogleSheet(isManual = false) {
       const cfg = loadGSheetConfig();
-      const csvUrl = buildGoogleSheetCsvUrl(cfg.url);
-      if (!csvUrl) {
+      const candidates = buildGoogleSheetCsvCandidates(cfg.url);
+      if (candidates.length === 0) {
         updateGSheetStatusUI('Belum terhubung', 'idle');
         return;
       }
       if (!isManual && isUserEditingRundownTable()) return;
 
       updateGSheetStatusUI('Menyinkronkan...', 'syncing');
+      let lastErr = null;
+      let text = '';
+
+      for (const baseUrl of candidates) {
+        try {
+          const sep = baseUrl.includes('?') ? '&' : '?';
+          const res = await fetch(`${baseUrl}${sep}t=${Date.now()}`, { cache: 'no-store' });
+          if (!res.ok) {
+            lastErr = new Error(`HTTP ${res.status} — pastikan akses sheet Anyone with the link (Viewer).`);
+            continue;
+          }
+          const body = await res.text();
+          if (/^\s*<!doctype html/i.test(body) || /accounts\.google\.com/i.test(body)) {
+            lastErr = new Error('Sheet masih terkunci login. Ubah akses ke "Anyone with the link (Viewer)" atau Publish to web → CSV.');
+            continue;
+          }
+          text = body;
+          lastErr = null;
+          break;
+        } catch (e) {
+          lastErr = e;
+        }
+      }
+
+      if (!text) {
+        const rawMsg = lastErr?.message || '';
+        const isFetchBlock = /failed to fetch|networkerror|load failed/i.test(rawMsg);
+        const friendly = isFetchBlock
+          ? 'Diblokir CORS/browser. Pastikan tes di hosting HTTPS (GitHub Pages/Firebase), atau gunakan link File → Share → Publish to web → CSV.'
+          : (rawMsg || 'Gagal mengambil CSV dari Google Sheet.');
+        updateGSheetStatusUI(`Gagal: ${friendly}`, 'error');
+        if (isManual) showToast(friendly, 'red');
+        return;
+      }
+
       try {
-        const sep = csvUrl.includes('?') ? '&' : '?';
-        const res = await fetch(`${csvUrl}${sep}t=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status} — pastikan akses sheet Anyone with the link (Viewer).`);
-        }
-        const text = await res.text();
-        if (/^\s*<!doctype html/i.test(text) || /accounts\.google\.com/i.test(text)) {
-          throw new Error('Sheet masih terkunci login. Ubah akses ke "Anyone with the link (Viewer)".');
-        }
         const sig = `${text.length}:${text}`;
         if (!isManual && sig === lastGSheetCsvSig) {
           const tStr = gsheetLastSyncOkAt ? new Date(gsheetLastSyncOkAt).toLocaleTimeString('id-ID', { hour12: false }) : '';
@@ -8512,7 +8546,7 @@
         updateGSheetStatusUI(`Sinkron • ${tStr} (${applied.count} baris)`, 'ok');
         showToast(isManual ? `Berhasil sync ${applied.count} baris dari Google Sheet!` : `Google Sheet berubah — ${applied.count} baris diperbarui.`, 'emerald');
       } catch (err) {
-        const msg = err?.message || 'Gagal mengambil CSV dari Google Sheet.';
+        const msg = err?.message || 'Gagal membaca isi CSV Google Sheet.';
         updateGSheetStatusUI(`Gagal: ${msg}`, 'error');
         if (isManual) showToast(msg, 'red');
       }
