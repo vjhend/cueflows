@@ -526,9 +526,9 @@
     <!-- =================================================================== -->
     <!-- 1. EDITOR VIEW                                                      -->
     <!-- =================================================================== -->
-    <section id="view-editor" class="view-section flex-1 flex flex-col lg:flex-row overflow-hidden">
+    <section id="view-editor" class="view-section flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
       <!-- Left: Rundown Table -->
-      <div class="flex-1 flex flex-col overflow-hidden border-r border-[#2a2a30]">
+      <div class="flex-1 min-h-[62vh] lg:min-h-0 flex flex-col overflow-hidden border-b lg:border-b-0 lg:border-r border-[#2a2a30] shrink-0 lg:shrink">
         <!-- Editor Sub-toolbar -->
         <div class="bg-[#141417] border-b border-[#2a2a30] px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div class="flex flex-wrap items-center gap-2">
@@ -574,7 +574,7 @@
         </div>
 
         <!-- Scrollable Rundown Table -->
-        <div class="flex-1 overflow-auto">
+        <div class="flex-1 overflow-auto" style="-webkit-overflow-scrolling: touch;">
           <table id="editor-rundown-table" class="text-left border-collapse" style="table-layout: fixed; width: max-content; min-width: 100%;">
             <colgroup id="editor-table-colgroup"></colgroup>
             <thead class="bg-[#141417] sticky top-0 z-10 border-b border-[#2a2a30] text-[10px] font-mono uppercase tracking-wider text-zinc-400">
@@ -600,7 +600,7 @@
       </div>
 
       <!-- Right: Live Stage Monitor & Rich Stage Message Inspector -->
-      <aside class="w-full lg:w-[360px] xl:w-[390px] bg-[#141417] flex flex-col overflow-y-auto shrink-0 p-3.5 gap-3.5">
+      <aside class="w-full lg:w-[360px] xl:w-[390px] bg-[#141417] flex flex-col lg:overflow-y-auto shrink-0 p-3.5 gap-3.5">
         <!-- Mini Stage Monitor -->
         <div class="bg-[#0b0b0d] border border-[#2a2a30] rounded-xl p-3 relative overflow-hidden">
           <div class="flex items-center justify-between text-[10px] font-mono text-zinc-400 mb-1">
@@ -2609,7 +2609,9 @@
     let isRemoteEditor = false;
     let hostCloudPollTimer = null;
     let lastHostPushSeq = 0;
+    let lastProcessedEditSeq = 0;
     let lastLocalEditorPushMs = 0;
+    let lastLocalEditorSentAt = 0;
     let remoteClockSkewMs = 0;
     let remoteSyncInterval = null;
     let remoteHeartbeatInterval = null;
@@ -2886,6 +2888,7 @@
 
       if (isRemoteEditor) {
         lastLocalEditorPushMs = Date.now();
+        lastLocalEditorSentAt = appState.lastEditMeta?.at || lastLocalEditorPushMs;
         pushStateToCloudRelay(rebuildDOM, true);
         if (clientConnection && clientConnection.open) {
           try {
@@ -3227,13 +3230,16 @@
               sendInitialState();
             } else if (msg.type === 'REMOTE_EDIT_SYNC' && msg.state && !isRemoteReceiver) {
               if (!isUserEditingRundownTable()) {
+                const incomingAt = msg.editMeta?.at || msg.state?.lastEditMeta?.at || Date.now();
+                lastProcessedEditSeq = Math.max(lastProcessedEditSeq, incomingAt);
                 appState = msg.state;
                 try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (_) {}
                 applyLanguageAndTypography();
                 renderAllStaticViews();
                 renderRemoteEditBanner();
                 updateRealtimeTick();
-                pushStateToCloudRelay(true, true);
+                pushStateToCloudRelay(true, false);
+                broadcastToRemotePeers(true);
                 showToast('Rundown diedit dari Share Link!', 'amber');
               }
             }
@@ -3303,6 +3309,16 @@
       return clean;
     }
 
+    function shouldSkipIncomingHostSync(incomingState) {
+      if (!isRemoteEditor) return false;
+      if (isUserEditingRundownTable()) return true;
+      if (Date.now() - lastLocalEditorPushMs < 5000) return true;
+      const myEditAt = appState.lastEditMeta?.at || lastLocalEditorSentAt || 0;
+      const hostEditAt = incomingState?.lastEditMeta?.at || 0;
+      if (myEditAt > 0 && hostEditAt < myEditAt) return true;
+      return false;
+    }
+
     async function pushStateToCloudRelay(rebuildDOM = false, fromSharedEditor = false) {
       if (isRemoteReceiver && !isRemoteEditor) return;
       const targetRoom = isRemoteEditor && lastJoinedRoomCode ? lastJoinedRoomCode : myRoomCode;
@@ -3314,7 +3330,9 @@
         const seq = Date.now();
         const myDevId = (typeof getDeviceId === 'function') ? getDeviceId() : 'host';
         if (!isRemoteReceiver) lastHostPushSeq = seq;
-        const endpoint = `${fbBase}/cueflow_rooms/${encodeURIComponent(targetRoom.toLowerCase())}.json`;
+        const roomKey = encodeURIComponent(targetRoom.toLowerCase());
+        const suffix = (isRemoteEditor && fromSharedEditor) ? '_edit' : '';
+        const endpoint = `${fbBase}/cueflow_rooms/${roomKey}${suffix}.json`;
         await fetch(endpoint, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -3337,28 +3355,42 @@
       const fbBase = normalizeFirebaseBase(cfg.fbUrl);
       if (!fbBase || isRemoteReceiver) return;
 
+      let firstHostEditPoll = true;
       const checkRemoteEdits = async () => {
         if (isRemoteReceiver || isUserEditingRundownTable()) return;
         try {
-          const endpoint = `${fbBase}/cueflow_rooms/${encodeURIComponent(myRoomCode.toLowerCase())}.json?t=${Date.now()}`;
+          const endpoint = `${fbBase}/cueflow_rooms/${encodeURIComponent(myRoomCode.toLowerCase())}_edit.json?t=${Date.now()}`;
           const res = await fetch(endpoint);
           if (!res.ok) return;
           const payload = await res.json();
-          if (!payload || !payload.state) return;
+          if (!payload || !payload.state || !payload.seq) {
+            firstHostEditPoll = false;
+            return;
+          }
+          if (firstHostEditPoll) {
+            firstHostEditPoll = false;
+            if (Date.now() - payload.seq > 15000) {
+              lastProcessedEditSeq = Math.max(lastProcessedEditSeq, payload.seq);
+              return;
+            }
+          }
           const myDevId = (typeof getDeviceId === 'function') ? getDeviceId() : 'host';
-          if (payload.fromSharedEditor && payload.senderDeviceId !== myDevId && payload.seq && payload.seq > lastHostPushSeq) {
-            lastHostPushSeq = payload.seq;
+          if (payload.fromSharedEditor && payload.senderDeviceId !== myDevId && payload.seq > lastProcessedEditSeq) {
+            lastProcessedEditSeq = payload.seq;
             appState = payload.state;
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (_) {}
             applyLanguageAndTypography();
             renderAllStaticViews();
             renderRemoteEditBanner();
             updateRealtimeTick();
+            pushStateToCloudRelay(true, false);
+            broadcastToRemotePeers(true);
             showToast('Rundown baru saja diedit dari Share Link!', 'amber');
           }
         } catch (_) {}
       };
-      hostCloudPollTimer = setInterval(checkRemoteEdits, 2000);
+      checkRemoteEdits();
+      hostCloudPollTimer = setInterval(checkRemoteEdits, 1500);
     }
 
     let cloudRelayLive = false;
@@ -3403,7 +3435,7 @@
                   remoteClockSkewMs = estSkew;
                 }
               }
-              const skipOverwrite = isRemoteEditor && ((Date.now() - lastLocalEditorPushMs < 2500) || isUserEditingRundownTable());
+              const skipOverwrite = shouldSkipIncomingHostSync(payload.state);
               if (!skipOverwrite) {
                 const newSig = getCloudStateSig(payload.state);
                 const needsRebuild = !!payload.rebuildDOM || newSig !== lastCloudStateSig;
@@ -3697,13 +3729,16 @@
               if (typeof data.hostNow === 'number' && remoteClockSkewMs === 0) {
                 remoteClockSkewMs = data.hostNow - Date.now();
               }
-              const newSig = getStateSig(data.state);
-              const needsRebuild = !!data.rebuildDOM || newSig !== lastStateSig;
-              lastStateSig = newSig;
-              appState = data.state;
-              applyLanguageAndTypography();
-              if (needsRebuild) renderAllStaticViews();
-              updateRealtimeTick();
+              if (!shouldSkipIncomingHostSync(data.state)) {
+                const newSig = getStateSig(data.state);
+                const needsRebuild = !!data.rebuildDOM || newSig !== lastStateSig;
+                lastStateSig = newSig;
+                appState = data.state;
+                applyLanguageAndTypography();
+                if (needsRebuild) renderAllStaticViews();
+                renderRemoteEditBanner();
+                updateRealtimeTick();
+              }
               setReceiverStatusUI(`Live: ${cleanCode} (${rxPacketCount})`, false);
             }
           });
