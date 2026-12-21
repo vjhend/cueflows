@@ -6693,13 +6693,13 @@
         const isActive = item.id === appState.playback.activeCueId;
         const editInfo = editedMap[item.id] || null;
         const editedBadgeHtml = editInfo
-          ? `<span title="Diedit dari Share Link (${new Date(editInfo.at).toLocaleTimeString('id-ID', { hour12: false })})" class="px-1.5 py-0.5 rounded bg-amber-500/25 border border-amber-400/50 text-amber-200 font-mono text-[9px] font-extrabold uppercase shrink-0">DIEDIT</span>`
+          ? `<span title="Diedit dari Share Link (${new Date(editInfo.at).toLocaleTimeString('id-ID', { hour12: false })})" class="px-1.5 py-0.5 rounded bg-cyan-500/30 border border-cyan-300/60 text-cyan-100 font-mono text-[9px] font-extrabold uppercase shrink-0">DIEDIT</span>`
           : '';
 
         if (item.type === 'group') {
           const isSeg = item.isAnchoredStart;
           return `
-            <tr ondragstart="onRowDragStart(event, ${index})" ondragover="onRowDragOver(event, ${index})" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event, ${index})" ondragend="onRowDragEnd(event)" class="${isSeg ? 'bg-violet-950/35 border-y border-violet-500/40 border-l-4 border-l-violet-400' : 'bg-[#1b1b1f] border-y border-[#2a2a30]'}">
+            <tr ondragstart="onRowDragStart(event, ${index})" ondragover="onRowDragOver(event, ${index})" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event, ${index})" ondragend="onRowDragEnd(event)" class="${editInfo ? 'bg-cyan-950/55 border-y border-cyan-500/50 border-l-4 border-l-cyan-400' : (isSeg ? 'bg-violet-950/35 border-y border-violet-500/40 border-l-4 border-l-violet-400' : 'bg-[#1b1b1f] border-y border-[#2a2a30]')}">
               <td class="py-2 pl-2 pr-1">
                 <div class="flex items-center gap-1">
                   <span onmousedown="enableRowDrag(this)" title="Tarik untuk pindah posisi" class="p-1 cursor-grab active:cursor-grabbing text-zinc-500 hover:text-emerald-400"><i data-lucide="grip-vertical" class="w-3.5 h-3.5"></i></span>
@@ -6746,7 +6746,7 @@
 
         if (item.type === 'milestone') {
           return `
-            <tr ondragstart="onRowDragStart(event, ${index})" ondragover="onRowDragOver(event, ${index})" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event, ${index})" ondragend="onRowDragEnd(event)" class="bg-sky-950/20 border-y border-sky-900/40">
+            <tr ondragstart="onRowDragStart(event, ${index})" ondragover="onRowDragOver(event, ${index})" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event, ${index})" ondragend="onRowDragEnd(event)" class="${editInfo ? 'bg-cyan-950/55 border-y border-cyan-500/50 border-l-4 border-l-cyan-400' : 'bg-sky-950/20 border-y border-sky-900/40'}">
               <td class="py-1.5 pl-2 pr-1">
                 <div class="flex items-center gap-1">
                   <span onmousedown="enableRowDrag(this)" title="Tarik untuk pindah posisi" class="p-1 cursor-grab active:cursor-grabbing text-zinc-500 hover:text-emerald-400"><i data-lucide="grip-vertical" class="w-3.5 h-3.5"></i></span>
@@ -6792,11 +6792,13 @@
         const isPreview = item.id === appState.playback.previewCueId;
         const rowBg = isLiveOnAir
           ? 'bg-red-950/40 border-l-4 border-l-red-500'
-          : (isPreview
-            ? 'bg-emerald-950/30 border-l-4 border-l-emerald-500'
-            : (isActive
-              ? 'bg-amber-950/25 border-l-4 border-l-amber-500'
-              : (item.skip ? 'opacity-45 bg-[#101012]' : 'hover:bg-[#161618]')));
+          : (editInfo
+            ? 'bg-cyan-950/55 border-y border-cyan-500/40 border-l-4 border-l-cyan-400 hover:bg-cyan-950/70'
+            : (isPreview
+              ? 'bg-emerald-950/30 border-l-4 border-l-emerald-500'
+              : (isActive
+                ? 'bg-amber-950/25 border-l-4 border-l-amber-500'
+                : (item.skip ? 'opacity-45 bg-[#101012]' : 'hover:bg-[#161618]'))));
 
         return `
           <tr ondragstart="onRowDragStart(event, ${index})" ondragover="onRowDragOver(event, ${index})" ondragleave="onRowDragLeave(event)" ondrop="onRowDrop(event, ${index})" ondragend="onRowDragEnd(event)" class="${rowBg} transition-colors group">
