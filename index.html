@@ -224,6 +224,11 @@
       max-width: 100%;
       box-sizing: border-box;
     }
+    .remote-edited-field {
+      color: #67e8f9 !important;
+      background-color: rgba(6, 182, 212, 0.14) !important;
+      border: 1px solid rgba(34, 211, 238, 0.6) !important;
+    }
   </style>
 </head>
 <body class="h-screen flex flex-col bg-[#101012] text-zinc-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
@@ -2689,7 +2694,7 @@
       return !!(tbody && tbody.contains(ae));
     }
 
-    function markRemoteEdited(itemId = null, summary = 'Mengubah rundown') {
+    function markRemoteEdited(itemId = null, summary = 'Mengubah rundown', fieldKey = null) {
       if (!isRemoteEditor) return;
       const now = Date.now();
       appState.lastEditMeta = {
@@ -2703,7 +2708,12 @@
         if (!appState.remoteEditedIds || typeof appState.remoteEditedIds !== 'object') {
           appState.remoteEditedIds = {};
         }
-        appState.remoteEditedIds[itemId] = { at: now, label: 'Share Link' };
+        const prev = appState.remoteEditedIds[itemId] || {};
+        const nextFields = (prev.fields && typeof prev.fields === 'object') ? { ...prev.fields } : {};
+        if (fieldKey) {
+          nextFields[fieldKey] = now;
+        }
+        appState.remoteEditedIds[itemId] = { at: now, label: 'Share Link', fields: nextFields };
       }
     }
 
@@ -4293,7 +4303,7 @@
       } else {
         item[fieldPath] = rawValue;
       }
-      markRemoteEdited(id, `Edit ${fieldPath}`);
+      markRemoteEdited(id, `Edit ${fieldPath}`, fieldPath);
       saveAndBroadcast(rebuild);
     }
 
@@ -4301,7 +4311,7 @@
       const item = appState.items.find(i => i.id === id);
       if (!item) return;
       delete item.anchorStartTime;
-      markRemoteEdited(id, 'Unlock jam mulai');
+      markRemoteEdited(id, 'Unlock jam mulai', 'anchorStartTime');
       saveAndBroadcast(true);
       showToast('Jam mulai di-unlock — kembali mengikuti hitungan cue sebelumnya.', 'emerald');
     }
@@ -6692,6 +6702,7 @@
       tbody.innerHTML = computed.map((item, index) => {
         const isActive = item.id === appState.playback.activeCueId;
         const editInfo = editedMap[item.id] || null;
+        const fEdit = (k) => (editInfo && editInfo.fields && editInfo.fields[k]) ? 'remote-edited-field' : '';
         const editedBadgeHtml = editInfo
           ? `<span title="Diedit dari Share Link (${new Date(editInfo.at).toLocaleTimeString('id-ID', { hour12: false })})" class="px-1.5 py-0.5 rounded bg-cyan-500/30 border border-cyan-300/60 text-cyan-100 font-mono text-[9px] font-extrabold uppercase shrink-0">DIEDIT</span>`
           : '';
@@ -6716,13 +6727,13 @@
                 <div class="flex items-center gap-2">
                   <span class="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold shrink-0 ${isSeg ? 'bg-violet-500/25 text-violet-200 border border-violet-400/30' : 'bg-amber-500/15 text-amber-400'}">${isSeg ? 'RUNDOWN' : 'SEQ'}</span>${editedBadgeHtml}
                   <input type="text" value="${escapeHtml(item.title)}" onchange="updateItemField('${item.id}', 'title', this.value)"
-                    class="editable-input font-mono text-xs font-extrabold uppercase tracking-wider ${isSeg ? 'text-violet-200' : 'text-amber-300'} flex-1 min-w-0 px-2 py-1" />
+                    class="editable-input font-mono text-xs font-extrabold uppercase tracking-wider ${isSeg ? 'text-violet-200' : 'text-amber-300'} ${fEdit('title')} flex-1 min-w-0 px-2 py-1" />
                   <div class="flex items-center gap-1.5 shrink-0 ${isSeg ? 'bg-violet-500/15 border border-violet-400/40' : 'bg-[#101012] border border-[#2a2a30]'} rounded px-1.5 py-0.5"
                     title="${isSeg ? 'Jam mulai terpisah untuk Rundown ini (HH:MM:SS). Klik Unlock untuk kembali jadi Sequence otomatis.' : 'Waktu mengikuti cue sebelumnya. Klik Lock untuk ubah jadi Rundown berjam terpisah.'}">
                     <span class="font-mono text-[9px] font-bold uppercase ${isSeg ? 'text-violet-200' : 'text-zinc-500'} hidden sm:inline">Mulai</span>
                     <input type="text" value="${isSeg ? escapeHtml(item.anchorStartTime) : ''}" placeholder="Auto"
                       onchange="updateItemField('${item.id}', 'anchorStartTime', this.value)"
-                      class="bg-transparent font-mono text-[11px] tabular-nums w-[72px] text-center focus:outline-none ${isSeg ? 'text-violet-100 font-bold' : 'text-zinc-300 placeholder:text-zinc-600'}" />
+                      class="bg-transparent font-mono text-[11px] tabular-nums w-[72px] text-center focus:outline-none ${isSeg ? 'text-violet-100 font-bold' : 'text-zinc-300 placeholder:text-zinc-600'} ${fEdit('anchorStartTime')}" />
                     ${isSeg
                       ? `<button type="button" onmousedown="event.preventDefault()" onclick="unlockItemStartTime('${item.id}')" title="Ubah kembali ke Sequence (ngikut cue sebelumnya)"
                           class="flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-500/25 hover:bg-emerald-500/25 border border-violet-400/50 hover:border-emerald-400/50 text-violet-100 hover:text-emerald-200 font-mono text-[9px] font-bold uppercase transition cursor-pointer">
@@ -6765,7 +6776,7 @@
                   <input type="text" value="${secondsToHMS(item.schedStartSec)}"
                     onchange="updateItemField('${item.id}', 'anchorStartTime', this.value)"
                     title="${item.isAnchoredStart ? 'Jam mulai dikunci (kosongkan atau klik Unlock untuk lanjut otomatis)' : 'Edit untuk mengunci jam mulai baris ini (HH:MM:SS)'}"
-                    class="editable-input font-mono text-xs w-[80px] px-1.5 py-0.5 tabular-nums ${item.isAnchoredStart ? 'text-amber-300 font-bold border border-amber-500/40 bg-amber-500/10' : 'text-sky-300'}" />
+                    class="editable-input font-mono text-xs w-[80px] px-1.5 py-0.5 tabular-nums ${item.isAnchoredStart ? 'text-amber-300 font-bold border border-amber-500/40 bg-amber-500/10' : 'text-sky-300'} ${fEdit('anchorStartTime')}" />
                   <button type="button" onmousedown="event.preventDefault()" onclick="toggleItemStartLock('${item.id}', ${item.schedStartSec})"
                     title="${item.isAnchoredStart ? 'Unlock jam mulai agar kembali mengikuti cue sebelumnya' : 'Kunci jam mulai baris ini'}"
                     class="p-1 rounded transition cursor-pointer ${item.isAnchoredStart ? 'bg-amber-500/20 text-amber-300 hover:bg-emerald-500/25 hover:text-emerald-300' : 'text-zinc-500 hover:text-amber-300 hover:bg-[#1f1f24]'}">
@@ -6776,7 +6787,7 @@
               </td>
               <td colspan="9" class="py-1.5 px-2">
                 <input type="text" value="${escapeHtml(item.title)}" onchange="updateItemField('${item.id}', 'title', this.value)"
-                  class="editable-input font-mono text-xs font-bold text-sky-300 w-full px-2 py-0.5" />
+                  class="editable-input font-mono text-xs font-bold text-sky-300 ${fEdit('title')} w-full px-2 py-0.5" />
               </td>
               <td class="py-1.5 pr-3 pl-2 text-right">
                 <button onclick="deleteItem(${index})" title="Delete Note" class="p-1.5 rounded hover:bg-red-500/20 text-zinc-400 hover:text-red-400 transition">
@@ -6817,7 +6828,7 @@
 
             <td class="py-2 px-2 align-top">
               <input type="text" value="${escapeHtml(item.cueNumber || '')}" onchange="updateItemField('${item.id}', 'cueNumber', this.value)"
-                class="editable-input font-mono text-xs font-bold text-zinc-300 w-12 px-1.5 py-1 text-center" />
+                class="editable-input font-mono text-xs font-bold text-zinc-300 ${fEdit('cueNumber')} w-12 px-1.5 py-1 text-center" />
               ${editInfo ? `<div class="mt-0.5 flex justify-center">${editedBadgeHtml}</div>` : ''}
             </td>
 
@@ -6826,7 +6837,7 @@
                 <input type="text" value="${secondsToHMS(item.schedStartSec)}"
                   onchange="updateItemField('${item.id}', 'anchorStartTime', this.value)"
                   title="${item.isAnchoredStart ? 'Jam mulai dikunci (kosongkan atau klik Unlock untuk lanjut otomatis)' : 'Edit untuk mengunci jam mulai baris ini (HH:MM:SS)'}"
-                  class="editable-input font-mono text-xs w-[80px] px-1.5 py-1 tabular-nums ${item.isAnchoredStart ? 'text-amber-300 font-bold border border-amber-500/40 bg-amber-500/10' : 'text-zinc-300'}" />
+                  class="editable-input font-mono text-xs w-[80px] px-1.5 py-1 tabular-nums ${item.isAnchoredStart ? 'text-amber-300 font-bold border border-amber-500/40 bg-amber-500/10' : 'text-zinc-300'} ${fEdit('anchorStartTime')}" />
                 <button type="button" onmousedown="event.preventDefault()" onclick="toggleItemStartLock('${item.id}', ${item.schedStartSec})"
                   title="${item.isAnchoredStart ? 'Unlock jam mulai agar kembali mengikuti cue sebelumnya' : 'Kunci jam mulai baris ini'}"
                   class="p-1 rounded transition cursor-pointer ${item.isAnchoredStart ? 'bg-amber-500/20 text-amber-300 hover:bg-emerald-500/25 hover:text-emerald-300' : 'text-zinc-500 hover:text-amber-300 hover:bg-[#1f1f24]'}">
@@ -6839,13 +6850,13 @@
             <td class="py-2 px-2 align-top">
               <input type="text" value="${secondsToHMS(item.schedEndSec)}" onchange="updateItemField('${item.id}', 'endTime', this.value)"
                 title="Edit End Time (HH:MM:SS) to auto-calculate Duration"
-                class="editable-input font-mono text-xs text-zinc-300 w-24 px-2 py-1 tabular-nums" />
+                class="editable-input font-mono text-xs text-zinc-300 ${fEdit('endTime')} w-24 px-2 py-1 tabular-nums" />
             </td>
 
             <td class="py-2 px-2 align-top">
               <input type="text" value="${formatDurationHHMMSS(item.durationSec)}" onchange="updateItemField('${item.id}', 'durationSec', this.value)"
                 title="Duration (HH:MM:SS)"
-                class="editable-input font-mono text-xs font-semibold text-emerald-400 w-24 px-2 py-1 tabular-nums" />
+                class="editable-input font-mono text-xs font-semibold text-emerald-400 ${fEdit('durationSec')} w-24 px-2 py-1 tabular-nums" />
             </td>
 
             <td class="py-2 px-2 align-top">
@@ -6858,36 +6869,36 @@
               <textarea rows="1" data-min-height="28" placeholder="Segment Title..."
                 oninput="autoGrowTextarea(this)"
                 onchange="updateItemField('${item.id}', 'title', this.value)"
-                class="editable-input font-semibold text-xs text-white w-full px-2 py-1 resize-y leading-snug min-h-[28px] overflow-hidden">${escapeHtml(item.title || '')}</textarea>
+                class="editable-input font-semibold text-xs text-white ${fEdit('title')} w-full px-2 py-1 resize-y leading-snug min-h-[28px] overflow-hidden">${escapeHtml(item.title || '')}</textarea>
               <textarea rows="2" data-min-height="44" placeholder="Presenter / VIP Greetings List..."
                 oninput="autoGrowTextarea(this)"
                 onchange="updateItemField('${item.id}', 'subtitle', this.value)"
-                class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 mt-0.5 resize-y leading-relaxed min-h-[44px] overflow-hidden">${escapeHtml(item.subtitle || '')}</textarea>
+                class="editable-input text-[11px] text-zinc-300 ${fEdit('subtitle')} w-full px-2 py-1 mt-0.5 resize-y leading-relaxed min-h-[44px] overflow-hidden">${escapeHtml(item.subtitle || '')}</textarea>
             </td>
 
             <td class="py-2 px-2 align-top">
               <textarea rows="2" data-min-height="44" placeholder="Video / LED..."
                 oninput="autoGrowTextarea(this)"
                 onchange="updateItemField('${item.id}', 'notes.video', this.value)"
-                class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 resize-y leading-snug min-h-[44px] overflow-hidden">${escapeHtml(item.notes?.video || '')}</textarea>
+                class="editable-input text-[11px] text-zinc-300 ${fEdit('notes.video')} w-full px-2 py-1 resize-y leading-snug min-h-[44px] overflow-hidden">${escapeHtml(item.notes?.video || '')}</textarea>
             </td>
             <td class="py-2 px-2 align-top">
               <textarea rows="2" data-min-height="44" placeholder="Audio..."
                 oninput="autoGrowTextarea(this)"
                 onchange="updateItemField('${item.id}', 'notes.audio', this.value)"
-                class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 resize-y leading-snug min-h-[44px] overflow-hidden">${escapeHtml(item.notes?.audio || '')}</textarea>
+                class="editable-input text-[11px] text-zinc-300 ${fEdit('notes.audio')} w-full px-2 py-1 resize-y leading-snug min-h-[44px] overflow-hidden">${escapeHtml(item.notes?.audio || '')}</textarea>
             </td>
             <td class="py-2 px-2 align-top">
               <textarea rows="2" data-min-height="44" placeholder="Lighting..."
                 oninput="autoGrowTextarea(this)"
                 onchange="updateItemField('${item.id}', 'notes.lighting', this.value)"
-                class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 resize-y leading-snug min-h-[44px] overflow-hidden">${escapeHtml(item.notes?.lighting || '')}</textarea>
+                class="editable-input text-[11px] text-zinc-300 ${fEdit('notes.lighting')} w-full px-2 py-1 resize-y leading-snug min-h-[44px] overflow-hidden">${escapeHtml(item.notes?.lighting || '')}</textarea>
             </td>
             <td class="py-2 px-2 align-top">
               <textarea rows="2" data-min-height="44" placeholder="Stage..."
                 oninput="autoGrowTextarea(this)"
                 onchange="updateItemField('${item.id}', 'notes.stage', this.value)"
-                class="editable-input text-[11px] text-zinc-300 w-full px-2 py-1 resize-y leading-snug min-h-[44px] overflow-hidden">${escapeHtml(item.notes?.stage || '')}</textarea>
+                class="editable-input text-[11px] text-zinc-300 ${fEdit('notes.stage')} w-full px-2 py-1 resize-y leading-snug min-h-[44px] overflow-hidden">${escapeHtml(item.notes?.stage || '')}</textarea>
             </td>
 
             <td class="py-2 px-2 align-top">
