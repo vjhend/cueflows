@@ -5283,8 +5283,18 @@
       const csDurIdx = colsMeta.findIndex(c => c.key === 'dur');
       const lastCsExcelRow = 3 + computed.length;
       if (csDurIdx !== -1) {
-        const dCol = XLSX.utils.encode_col(csDurIdx);
-        ws['F1'] = { t: 'n', v: totalDurationSec / 86400, f: `SUM(${dCol}4:${dCol}${lastCsExcelRow})`, z: '[h]:mm:ss' };
+        if (csStartIdx !== -1 && csEndIdx !== -1) {
+          const sCol = XLSX.utils.encode_col(csStartIdx);
+          const eCol = XLSX.utils.encode_col(csEndIdx);
+          ws['F1'] = {
+            t: 'n',
+            v: totalDurationSec / 86400,
+            f: `SUMIFS(${eCol}4:${eCol}${lastCsExcelRow},${eCol}4:${eCol}${lastCsExcelRow},">0")-SUMIFS(${sCol}4:${sCol}${lastCsExcelRow},${eCol}4:${eCol}${lastCsExcelRow},">0")`,
+            z: '[h]:mm:ss'
+          };
+        } else {
+          ws['F1'] = { t: 'n', v: totalDurationSec / 86400, z: '[h]:mm:ss' };
+        }
       }
       let prevCsCueRow = null;
       let pendingCsGroupAnchor = false;
@@ -5305,7 +5315,7 @@
         } else if (item.type === 'cue') {
           if (csDurIdx !== -1) {
             const dCol = XLSX.utils.encode_col(csDurIdx);
-            ws[`${dCol}${excelRow}`] = { t: 'n', v: (Number(item.durationSec) || 0) / 86400, z: '[h]:mm:ss' };
+            ws[`${dCol}${excelRow}`] = { t: 's', v: formatDurationHHMMSS(item.durationSec), z: '@' };
           }
           if (csStartIdx !== -1) {
             const sCol = XLSX.utils.encode_col(csStartIdx);
@@ -5322,7 +5332,7 @@
             const sCol = XLSX.utils.encode_col(csStartIdx);
             const eCol = XLSX.utils.encode_col(csEndIdx);
             const dCol = XLSX.utils.encode_col(csDurIdx);
-            ws[`${eCol}${excelRow}`] = { t: 'n', v: (((item.schedEndSec % 86400) + 86400) % 86400) / 86400, f: `MOD(${sCol}${excelRow}+${dCol}${excelRow},1)`, z: 'hh:mm:ss' };
+            ws[`${eCol}${excelRow}`] = { t: 'n', v: (((item.schedEndSec % 86400) + 86400) % 86400) / 86400, f: `MOD(${sCol}${excelRow}+IF(ISNUMBER(${dCol}${excelRow}),${dCol}${excelRow},IFERROR(TIMEVALUE(${dCol}${excelRow}),0)),1)`, z: 'hh:mm:ss' };
           }
           prevCsCueRow = excelRow;
         }
@@ -5530,7 +5540,7 @@
       ws['H1'] = {
         t: 'n',
         v: totalDurationSec / 86400,
-        f: `SUMIFS(E4:E${lastRdExcelRow},B4:B${lastRdExcelRow},"CUE",N4:N${lastRdExcelRow},"<>SKIPPED")`,
+        f: `SUMIFS(D4:D${lastRdExcelRow},B4:B${lastRdExcelRow},"CUE",N4:N${lastRdExcelRow},"<>SKIPPED")-SUMIFS(C4:C${lastRdExcelRow},B4:B${lastRdExcelRow},"CUE",N4:N${lastRdExcelRow},"<>SKIPPED")`,
         z: '[h]:mm:ss'
       };
       let prevRdCueRow = null;
@@ -5564,10 +5574,10 @@
           ws[`D${excelRow}`] = {
             t: 'n',
             v: (((item.schedEndSec % 86400) + 86400) % 86400) / 86400,
-            f: `IF(N${excelRow}="SKIPPED",C${excelRow},MOD(C${excelRow}+E${excelRow},1))`,
+            f: `IF(N${excelRow}="SKIPPED",C${excelRow},MOD(C${excelRow}+IF(ISNUMBER(E${excelRow}),E${excelRow},IFERROR(TIMEVALUE(E${excelRow}),0)),1))`,
             z: 'hh:mm:ss'
           };
-          ws[`E${excelRow}`] = { t: 'n', v: (Number(item.durationSec) || 0) / 86400, z: '[h]:mm:ss' };
+          ws[`E${excelRow}`] = { t: 's', v: formatDurationHHMMSS(item.durationSec), z: '@' };
           prevRdCueRow = excelRow;
         }
       });
